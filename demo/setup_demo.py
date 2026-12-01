@@ -25,7 +25,7 @@ AGENT = "Asha"
 # label of a starter-pack FAQ -> the demo company's answer (the pack's answers have [placeholders]).
 FAQ_ANSWERS = {
     "How can I pay my EMI?": "You can pay through the Sunrise Finance app, by UPI to sunrisefinance@upi, or at any of our "
-                             "branches. Please keep your loan account number ready.",
+                             "branches. Please keep your account number ready.",
     "Can I get a payment receipt?": "Receipts are sent to your registered email and mobile within one working day. A member "
                                     "of our team can resend it if needed.",
 }
@@ -104,9 +104,11 @@ def main() -> None:
     print("Scripts approved:", ", ".join(approved))
 
     keys = {f["label"]: f["key"] for f in call("GET", "/api/fields", token=token)}
+    # The finance pack's identity question; a demo set up before 1 December 2026 has the old "Loan account number".
+    account = keys.get("Account number") or keys["Loan account number"]
     today = dt.date.today()
     for name, phone, loan, born, emi, due, consent, note in CUSTOMERS:
-        fields = {keys["Loan account number"]: loan, keys["Date of birth"]: born, keys["EMI amount"]: str(emi),
+        fields = {account: loan, keys["Date of birth"]: born, keys["EMI amount"]: str(emi),
                   keys["Due date"]: (today + dt.timedelta(days=due)).isoformat()}
         if due < 0:
             fields[keys["Overdue amount"]] = str(emi)

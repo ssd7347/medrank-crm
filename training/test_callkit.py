@@ -40,7 +40,7 @@ class FakeCrmTest(unittest.TestCase):
         self.assertTrue(res["data"]["verified"])
         labels = [d["label"] for d in json.loads(call.run("get_contact_details", {}))["data"]["details"]]
         self.assertIn("EMI amount", labels)
-        self.assertNotIn("Loan account number", labels)       # NONE fields are never shared
+        self.assertNotIn("Account number", labels)            # NONE fields are never shared
 
     def test_three_wrong_answers_lock_the_call(self):
         call = new_call(script("Payment reminder"), random.Random(4))

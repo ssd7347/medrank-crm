@@ -65,10 +65,11 @@ public class ContactService {
                                   List<String> tags, Instant createdAt) {
     }
 
+    /** {@code identityWarning}: why the AI agent could check this person only by name (IdentityCheck), or null. */
     public record ContactView(Long id, String fullName, String phone, String altPhone, String email,
                               String status, String source, String notes, UserRef assignedTo, BranchRef branch,
                               Long importBatchId, Map<String, String> fields, List<String> tags, Instant createdAt,
-                              Instant updatedAt) {
+                              Instant updatedAt, String identityWarning) {
     }
 
     public record StatusRequest(@NotBlank @Size(max = 20) String status, @Size(max = 1000) String note) {
@@ -514,9 +515,11 @@ public class ContactService {
     }
 
     ContactView view(Contact c) {
+        Map<String, String> values = fields.read(c);
         return new ContactView(c.getId(), c.getFullName(), c.getPhone(), c.getAltPhone(), c.getEmail(), c.getStatus(),
                 c.getSource(), c.getNotes(), UserRef.of(c.getAssignedTo()), BranchRef.of(c.getBranch()),
-                c.getImportBatchId(), fields.read(c), TagService.sorted(c.getTags()), c.getCreatedAt(), c.getUpdatedAt());
+                c.getImportBatchId(), values, TagService.sorted(c.getTags()), c.getCreatedAt(), c.getUpdatedAt(),
+                IdentityCheck.warning(values, fields.definitions()));
     }
 
     private AppUser activeUser(Long id) {

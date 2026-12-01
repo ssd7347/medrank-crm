@@ -176,8 +176,8 @@ public class ImportService {
     }
 
     /**
-     * The same, also knowing other names for existing fields ({@link FieldHeadings}): "NEET Roll No." is the
-     * "Roll number" field once the NEET pack has added it.
+     * The same, also knowing other names for existing fields ({@link FieldHeadings}): "Loan Account No" is the
+     * "Account number" field once the finance pack has added it.
      */
     public static String guess(String header, List<String> values, Map<String, FieldDefinition> existing,
                                Map<String, String> headings) {
@@ -325,13 +325,10 @@ public class ImportService {
         List<String> problems = new ArrayList<>();
         int created = 0, updated = 0, skipped = 0;
         Set<String> seen = new HashSet<>();
-        // A person with a private detail must prove who they are; with no "Ask to confirm" answer on file, the AI agent
-        // can check only their full name (VoiceTools asks only questions with an answer on file). Fields this import
-        // made count: they start as private.
-        List<FieldDefinition> confirmWith = byKey.values().stream().filter(f -> f.isActive() && f.isVerifyWith())
-                .sorted(java.util.Comparator.comparingInt(FieldDefinition::getSortOrder)).toList();
-        List<FieldDefinition> privateFields = byKey.values().stream()
-                .filter(f -> f.isActive() && f.getAgentAccess() == FieldDefinition.AgentAccess.AFTER_VERIFY).toList();
+        // Who the AI agent could check only by their full name (IdentityCheck). Fields this import made count: they
+        // start as private.
+        List<FieldDefinition> confirmWith = IdentityCheck.confirmWith(byKey.values());
+        List<FieldDefinition> privateFields = IdentityCheck.afterCheck(byKey.values());
         List<Integer> nameOnly = new ArrayList<>();
         for (int r = 0; r < s.rows().size(); r++) {
             List<String> row = s.rows().get(r);
@@ -417,8 +414,7 @@ public class ImportService {
             Map<String, String> merged = existing == null ? new LinkedHashMap<>() : fields.read(c);
             merged.putAll(values);
             c.setFields(merged.isEmpty() ? null : mapper.writeValueAsString(merged));
-            if (!confirmWith.isEmpty() && privateFields.stream().anyMatch(f -> filled(merged, f))
-                    && confirmWith.stream().noneMatch(f -> filled(merged, f))) {
+            if (IdentityCheck.nameOnly(merged, confirmWith, privateFields)) {
                 nameOnly.add(line);
             }
             c.setImportBatchId(batch.getId());
@@ -476,11 +472,6 @@ public class ImportService {
     /** Whether a new column's heading names a detail the AI agent is never given ({@link #PRIVATE_HEADING}). */
     public static boolean looksPrivate(String heading) {
         return heading != null && PRIVATE_HEADING.matcher(heading.toLowerCase(Locale.ROOT)).find();
-    }
-
-    private static boolean filled(Map<String, String> values, FieldDefinition f) {
-        String v = values.get(f.getFieldKey());
-        return v != null && !v.isBlank();
     }
 
     /**

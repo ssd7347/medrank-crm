@@ -163,9 +163,62 @@ class CustomisationIntegrationTest {
                 .andExpect(jsonPath("$.scriptsAdded").value(0)).andExpect(jsonPath("$.faqsAdded").value(0));
 
         mvc.perform(auth(get("/api/stages"), admin)).andExpect(jsonPath("$[*].label").value(Matchers.hasItem("Promised to pay")));
+        // The identity question is "Account number": asking for a "loan account number" told whoever answered that
+        // there is a loan.
         mvc.perform(auth(get("/api/fields"), admin))
-                .andExpect(jsonPath("$[?(@.key == 'loan_account_number')].verifyWith").value(Matchers.hasItem(true)))
-                .andExpect(jsonPath("$[?(@.key == 'loan_account_number')].agentAccess").value(Matchers.hasItem("NONE")));
+                .andExpect(jsonPath("$[?(@.key == 'account_number')].verifyWith").value(Matchers.hasItem(true)))
+                .andExpect(jsonPath("$[?(@.key == 'account_number')].agentAccess").value(Matchers.hasItem("NONE")));
+        mvc.perform(auth(get("/api/voice/scripts/identity-warnings"), admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$").value(Matchers.not(Matchers.hasItem(Matchers.containsStringIgnoringCase(
+                        "account number\", so whoever answers")))));
+
+        // A lead list's own headings fill the pack's fields ("Loan Account No" is the account number, "DOB" the date
+        // of birth). New columns that look private are never sent to the AI. Row 3 has an EMI but neither identity
+        // answer, so the AI could check only the name: the import says so. Row 4 has one answer, row 5 the other.
+        String phone = phone();
+        MockMultipartFile sheet = new MockMultipartFile("file", "borrowers.csv", "text/csv", ("Customer Name,Mobile No,"
+                + "Loan Account No,DOB,EMI,EMI Due Date,PAN,Spouse Name\n"
+                + "Asha Menon," + phone + ",LN20417,1985-03-12,8500,2026-12-10,ABCDE1234F,Ravi Menon\n"
+                + "Ravi Kumar," + phone() + ",,,4000,2026-12-12,,\n"
+                + "Meena Das," + phone() + ",LN30011,,5200,,,\n"
+                + "Joseph Paul," + phone() + ",,1979-07-01,6100,,,\n")
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        String preview = mvc.perform(multipart("/api/contacts/import/preview").file(sheet)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.suggested['Customer Name']").value("name"))
+                .andExpect(jsonPath("$.suggested['Mobile No']").value("phone"))
+                .andExpect(jsonPath("$.suggested['Loan Account No']").value("field:account_number"))
+                .andExpect(jsonPath("$.suggested['DOB']").value("field:date_of_birth"))
+                .andExpect(jsonPath("$.suggested['EMI']").value("field:emi_amount"))
+                .andExpect(jsonPath("$.suggested['EMI Due Date']").value("field:due_date"))
+                .andExpect(jsonPath("$.suggested['PAN']").value("new:TEXT"))
+                .andExpect(jsonPath("$.suggested['Spouse Name']").value("new:TEXT"))
+                .andReturn().getResponse().getContentAsString();
+        java.util.Map<String, String> guessed = JsonPath.read(preview, "$.suggested");
+        String mapping = guessed.entrySet().stream().map(e -> "\"" + e.getKey() + "\":\"" + e.getValue() + "\"")
+                .reduce((a, b) -> a + "," + b).orElse("");
+        MockMultipartFile options = new MockMultipartFile("options", "", "application/json",
+                ("{\"mapping\":{" + mapping + "},\"updateExisting\":false,\"aiCallConsent\":false,"
+                        + "\"recordingConsent\":false}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        mvc.perform(multipart("/api/contacts/import").file(sheet).file(options)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.created").value(4))
+                // Other tests' "Ask to confirm" fields may be named too.
+                .andExpect(jsonPath("$.warnings").value(Matchers.containsInAnyOrder(Matchers.allOf(
+                        Matchers.startsWith("1 person in this file has no "), Matchers.containsString("Account number"),
+                        Matchers.containsString("Date of birth"), Matchers.endsWith(", so the AI agent can check who they"
+                                + " are only by their full name (row 3). Fill it in before they are called.")),
+                        Matchers.equalTo("New fields kept away from the AI agent, because they look private: PAN,"
+                                + " Spouse Name. Change that in Custom fields only if the agent truly needs one."))));
+        mvc.perform(auth(get("/api/contacts").param("q", phone), admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].fields.account_number").value("LN20417"))
+                .andExpect(jsonPath("$.items[0].fields.date_of_birth").value("1985-03-12"))
+                .andExpect(jsonPath("$.items[0].fields.emi_amount").value("8500"))
+                .andExpect(jsonPath("$.items[0].fields.due_date").value("2026-12-10"));
+        mvc.perform(auth(get("/api/fields"), admin))
+                .andExpect(jsonPath("$[?(@.key == 'pan')].agentAccess").value(Matchers.contains("NONE")))
+                .andExpect(jsonPath("$[?(@.key == 'spouse_name')].agentAccess").value(Matchers.contains("NONE")));
         // Scripts arrive as drafts and answers switched off: both still have [placeholders] to fill in.
         mvc.perform(auth(get("/api/voice/scripts"), admin))
                 .andExpect(jsonPath("$[?(@.name == 'EMI due reminder')].approved").value(Matchers.hasItem(false)))
@@ -174,6 +227,55 @@ class CustomisationIntegrationTest {
         mvc.perform(auth(get("/api/faq"), admin))
                 .andExpect(jsonPath("$[?(@.question == 'How can I pay my EMI?')].active").value(Matchers.hasItem(false)));
         mvc.perform(get("/api/public/branding")).andExpect(jsonPath("$.industryPack").value("finance"));
+
+        // Insurance checks identity by the date of birth: asking for a "policy number" says there is a policy.
+        mvc.perform(auth(post("/api/settings/packs/insurance/apply"), admin)).andExpect(status().isOk());
+        mvc.perform(auth(get("/api/fields"), admin))
+                .andExpect(jsonPath("$[?(@.key == 'policy_number')].verifyWith").value(Matchers.contains(false)))
+                .andExpect(jsonPath("$[?(@.key == 'policy_number')].agentAccess").value(Matchers.contains("NONE")))
+                .andExpect(jsonPath("$[?(@.key == 'date_of_birth')].verifyWith").value(Matchers.contains(true)));
+        mvc.perform(auth(get("/api/voice/scripts/identity-warnings"), admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$").value(Matchers.not(Matchers.hasItem(Matchers.containsStringIgnoringCase(
+                        "asks for \"policy number\"")))));
+    }
+
+    @Test
+    void aContactAddedByHandWithNoIdentityAnswerIsFlagged() throws Exception {
+        String admin = login();
+        int n = SEQ.incrementAndGet();
+        String member = key(admin, "{\"label\":\"Member code " + n + "\",\"fieldType\":\"TEXT\","
+                + "\"agentAccess\":\"NONE\",\"verifyWith\":true,\"sortOrder\":5,\"active\":true}");
+        String due = key(admin, "{\"label\":\"Dues " + n + "\",\"fieldType\":\"TEXT\","
+                + "\"agentAccess\":\"AFTER_VERIFY\",\"verifyWith\":false,\"sortOrder\":6,\"active\":true}");
+        String phone = phone();
+        // A detail kept for after the check, and nothing to check with: the right full name would be enough.
+        long id = id(mvc.perform(auth(post("/api/contacts"), admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Hand Entered\",\"phone\":\"" + phone + "\",\"fields\":{\"" + due
+                                + "\":\"4,000\"}}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.identityWarning").value(Matchers.allOf(
+                        Matchers.startsWith("No "), Matchers.containsString("Member code " + n),
+                        Matchers.endsWith("only by their full name before it shares their details. Fill one in "
+                                + "before they are called."))))
+                .andReturn());
+        mvc.perform(auth(get("/api/contacts/" + id), admin))
+                .andExpect(jsonPath("$.identityWarning").value(Matchers.containsString("Member code " + n)));
+        // Filling the answer in removes the warning.
+        mvc.perform(auth(put("/api/contacts/" + id), admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Hand Entered\",\"phone\":\"" + phone + "\",\"fields\":{\"" + due
+                                + "\":\"4,000\",\"" + member + "\":\"MC-" + n + "\"}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.identityWarning").value(Matchers.nullValue()));
+        // Nothing kept for after the check: there is nothing the name alone would unlock.
+        mvc.perform(auth(post("/api/contacts"), admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"No Details\",\"phone\":\"" + phone() + "\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.identityWarning").value(Matchers.nullValue()));
+    }
+
+    private String key(String admin, String field) throws Exception {
+        return JsonPath.read(mvc.perform(auth(post("/api/fields"), admin).contentType(MediaType.APPLICATION_JSON)
+                .content(field)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.key");
     }
 
     @Test

@@ -107,6 +107,11 @@ export default function ContactPage() {
           <Alert>{actionError}</Alert>
         </div>
       )}
+      {c.identityWarning && c.status !== "DO_NOT_CALL" && (
+        <div className="mb-4">
+          <Alert tone="amber">{c.identityWarning}</Alert>
+        </div>
+      )}
 
       {editing ? (
         <Card title="Edit">

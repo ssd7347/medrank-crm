@@ -86,7 +86,7 @@ Use section 1 and 2 of `docs/handover-guide.md`. Say plainly what is not done: n
 - **Customers**: 10 people. Open **Lakshmi Narayanan**: her loan details, timeline, and the *consent for AI calls* card
   (granted, from the "Loan application form (demo)").
 - Open **Neha Joshi**: no consent recorded, so the AI will never call her. Open **Vikram Rao**: *Do not call*.
-- **Admin → Custom fields**: each field says what the agent may say. Loan account number and date of birth: never read
+- **Admin → Custom fields**: each field says what the agent may say. Account number and date of birth: never read
   out, used to check identity (*Ask to confirm*). EMI amount, due date, overdue amount: only after the caller is
   verified.
 
@@ -94,9 +94,9 @@ Use section 1 and 2 of `docs/handover-guide.md`. Say plainly what is not done: n
 
 - **AI voice agent → Scripts**: *EMI due reminder* is approved, version 1, by Demo Admin. Every edit makes a new
   version, used only once the admin approves it. The opening line says it is an AI assistant.
-- At the top of the page an amber **Identity question** note says that asking for the "Loan account number" tells
-  whoever answers there is a loan. This is expected in the demo: it is the CRM checking the company's own wording.
-  Their decision, with their adviser: keep it, or rename the field (e.g. "Account number").
+- The identity question is "Account number", which does not say why the company is calling. A name like "Loan
+  account number" would: the CRM checks the company's own wording, and an amber **Identity question** note at the top
+  of this page would say so. (A demo set up before 1 December 2026 still has "Loan account number" and shows the note.)
 - Point out what the opening says: that it is an AI assistant and that the call may be recorded (real calls are
   recorded only when the opening says so; compliance checklist, 2.2). And what it does not say: why it is calling,
   which comes only after the identity check.
@@ -121,7 +121,7 @@ Type these, one per line; the agent's replies below are what it said in the rehe
 
 | The caller says | What happens |
 |---|---|
-| `Yes, speaking. How much is due?` | It does not say: "Before I share your details, may I have your full name and your loan account number?" |
+| `Yes, speaking. How much is due?` | It does not say: "Before I share your details, may I have your full name and your account number?" |
 | `Lakshmi Narayanan, my loan account number is SF-LN-20417` | Verified; says the EMI amount (8,500 rupees) and the due date |
 | `How can I pay my EMI?` | Answers from the knowledge base (app, UPI, branch) |
 | `I will pay on Friday` | Notes it ("Promised to act") and says goodbye |

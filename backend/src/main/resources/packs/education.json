@@ -9,12 +9,12 @@
     {"label": "Enrolled", "color": "#16a34a", "category": "WON"}
   ],
   "fields": [
-    {"label": "Course", "type": "TEXT", "agentAccess": "ANYONE", "verifyWith": false},
-    {"label": "Parent name", "type": "TEXT", "agentAccess": "NONE", "verifyWith": false},
-    {"label": "Student ID", "type": "TEXT", "agentAccess": "NONE", "verifyWith": true},
-    {"label": "Fee due", "type": "AMOUNT", "agentAccess": "AFTER_VERIFY", "verifyWith": false},
-    {"label": "Fee due date", "type": "DATE", "agentAccess": "AFTER_VERIFY", "verifyWith": false},
-    {"label": "Batch start date", "type": "DATE", "agentAccess": "ANYONE", "verifyWith": false}
+    {"label": "Course", "type": "TEXT", "agentAccess": "ANYONE", "verifyWith": false, "headings": ["Course Name", "Program", "Programme"]},
+    {"label": "Parent name", "type": "TEXT", "agentAccess": "NONE", "verifyWith": false, "headings": ["Parents Name", "Parent's Name", "Father Name", "Father's Name", "Mother Name", "Mother's Name", "Guardian Name", "Guardian's Name"]},
+    {"label": "Student ID", "type": "TEXT", "agentAccess": "NONE", "verifyWith": true, "headings": ["Student No", "Student Number", "Enrollment No", "Enrolment No", "Admission No"]},
+    {"label": "Fee due", "type": "AMOUNT", "agentAccess": "AFTER_VERIFY", "verifyWith": false, "headings": ["Fee", "Fees", "Balance Fee", "Pending Fee", "Amount Due"]},
+    {"label": "Fee due date", "type": "DATE", "agentAccess": "AFTER_VERIFY", "verifyWith": false, "headings": ["Fee Date", "Fee Last Date", "Payment Due Date"]},
+    {"label": "Batch start date", "type": "DATE", "agentAccess": "ANYONE", "verifyWith": false, "headings": ["Batch Start", "Batch Date", "Course Start Date"]}
   ],
   "scripts": [
     {"name": "Admission enquiry follow-up", "kind": "OUTBOUND",

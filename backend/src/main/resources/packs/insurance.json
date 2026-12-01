@@ -9,11 +9,11 @@
     {"label": "Lapsed", "color": "#9ca3af", "category": "LOST"}
   ],
   "fields": [
-    {"label": "Policy number", "type": "TEXT", "agentAccess": "NONE", "verifyWith": true},
-    {"label": "Date of birth", "type": "DATE", "agentAccess": "NONE", "verifyWith": true},
-    {"label": "Policy type", "type": "TEXT", "agentAccess": "AFTER_VERIFY", "verifyWith": false},
-    {"label": "Premium amount", "type": "AMOUNT", "agentAccess": "AFTER_VERIFY", "verifyWith": false},
-    {"label": "Renewal date", "type": "DATE", "agentAccess": "AFTER_VERIFY", "verifyWith": false}
+    {"label": "Policy number", "type": "TEXT", "agentAccess": "NONE", "verifyWith": false, "headings": ["Policy No", "Policy Num"]},
+    {"label": "Date of birth", "type": "DATE", "agentAccess": "NONE", "verifyWith": true, "headings": ["DOB", "Birth Date"]},
+    {"label": "Policy type", "type": "TEXT", "agentAccess": "AFTER_VERIFY", "verifyWith": false, "headings": ["Plan Name", "Product Name", "Plan Type"]},
+    {"label": "Premium amount", "type": "AMOUNT", "agentAccess": "AFTER_VERIFY", "verifyWith": false, "headings": ["Premium", "Premium Amt", "Renewal Premium"]},
+    {"label": "Renewal date", "type": "DATE", "agentAccess": "AFTER_VERIFY", "verifyWith": false, "headings": ["Renewal Due Date", "Premium Due Date", "Next Due Date", "Expiry Date", "Policy Expiry Date"]}
   ],
   "scripts": [
     {"name": "Policy renewal reminder", "kind": "OUTBOUND",

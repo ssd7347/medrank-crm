@@ -128,8 +128,10 @@ knows the other starter packs' reasons as well as money words (appointment, chec
 exam, insurance, policy, renewal, claim, property, visit, flat, plot and similar; 16 November 2026). The company's own
 openings and identity questions can still name a reason (asking for a "policy number" says there is a policy); since
 16 November 2026 the Scripts page flags both with the same word list, and approving a flagged opening asks again.
-The finance and insurance starter packs' identity questions ("Loan account number", "Policy number") are flagged
-this way. What remains: a word outside the list is neither stopped nor flagged, and a flag does not stop anything.
+The finance and insurance starter packs' identity questions ("Loan account number", "Policy number") were flagged
+this way. Since 1 December 2026 the finance pack asks for an "Account number" and the insurance pack for the date of
+birth, so neither is flagged. A company that loaded either pack before then still has the old field and its flag. What
+remains: a word outside the list is neither stopped nor flagged, and a flag does not stop anything.
 
 - [ ] Each flagged identity question renamed (Custom fields, e.g. "Account number") or kept with the adviser's
   agreement

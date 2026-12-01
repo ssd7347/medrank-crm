@@ -141,6 +141,7 @@ Sign in as the admin:
      The import names those fields in an amber note.
    - After the import, an amber note lists anyone with a private detail but no answer in an "Ask to confirm" field.
      The AI agent can check those people only by their full name, so fill the answer in before they are called.
+     A contact added or edited by hand shows the same amber note on their own page until the answer is filled in.
 2. **Custom fields**: for each new field decide what the AI may say about it:
    - *Never read out* for anything only used to check identity (customer ID, date of birth).
    - *Only after the caller is verified* for private details (amount due, appointment time).

@@ -94,6 +94,8 @@ export type Contact = {
   tags: string[];
   createdAt: string;
   updatedAt: string;
+  /** Why the AI agent could check this person only by their full name; null when it has a question to ask. */
+  identityWarning: string | null;
 };
 
 export type TagCount = { tag: string; contacts: number };

@@ -14,6 +14,44 @@ private details before verification, reply starts within ~2 s on a phone; otherw
 | 3 (– 13 Nov) | CRM online (model or Claude); real test calls to team phones | server/GPU account if own model |
 | 4 (– 23 Nov) | client scripts/data, compliance (TRAI/DLT, hours, DND), hand-over guide, buffer | client walkthrough |
 
+# 1 December 2026: COMMON CRM GETS TODAY'S FIXES; FINANCE AND INSURANCE IDENTITY QUESTIONS; HAND-ENTERED CONTACTS WARNED (user: "Copy fixes to common CRM" / "start the works which all are pending from your side")
+
+- **Common CRM** (`ssd7347/ai-call-crm`): today's general fixes are copied there:
+  - the promise guard;
+  - import headings;
+  - the name-only warning;
+  - private-looking columns.
+
+  MedRank-only parts (the NEET pack, `docs/medrank.md`) stay out.
+- **Finance and insurance identity questions** (open since 24 Nov):
+  - Finance asked for a "Loan account number", which told whoever answered that there was a loan. It is now
+    "Account number" (key `account_number`). The headings "Loan Account Number", "Loan Account No", "Loan No" and
+    others fill it.
+  - Insurance no longer asks for the "Policy number" (verifyWith false): asking for it says there is a policy. It
+    checks with the date of birth, already an "Ask to confirm" field.
+  - Every starter pack now lists headings for its fields.
+  - Loading a pack only adds, so a CRM that already loaded finance keeps the old field.
+    `docs/compliance-checklist.md` and `docs/walkthrough-run-sheet.md` say to rename it by hand. `demo/setup_demo.py`
+    accepts either name.
+- **Hand-entered contacts** (new `IdentityCheck`, shared with the import): a contact with a detail kept for after the
+  check, but no "Ask to confirm" answer, gets `identityWarning` in the contact view. The contact page shows it as an
+  amber note until the answer is filled in. It is not shown for "Do not call" contacts. The import uses the same rule.
+- **Tests:**
+  - `CustomisationIntegrationTest.starterPacksOnlyAddAndCanBeLoadedTwice` now covers:
+    - `account_number`;
+    - no identity warning for "account number";
+    - a finance list with Loan Account No, DOB, PAN and Spouse Name: the warnings, and PAN and Spouse Name kept from
+      the AI;
+    - insurance checking by date of birth.
+  - New `aContactAddedByHandWithNoIdentityAnswerIsFlagged`: warned on create and on read, cleared when the answer is
+    filled in, never for a contact with nothing kept back.
+  - Six deliberate breakages each failed the tests, with the files restored (scratchpad `mutate_identity.py`):
+    - three in `IdentityCheck`;
+    - the import rule;
+    - the finance label;
+    - insurance's verifyWith.
+  - MedRank: backend 178/178, training kit 85/85, frontend tsc and eslint clean.
+
 # 1 December 2026: NEW COLUMNS THAT LOOK PRIVATE NEVER REACH THE AI (user: "stop the server and do the next work")
 
 - **Servers stopped** (backend 8082, frontend 3001), as asked.

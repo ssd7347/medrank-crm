@@ -56,7 +56,7 @@ public class StarterPacks implements FieldHeadings {
     record PackStage(String label, String color, Category category) {
     }
 
-    /** {@code headings}: what a lead list may call the field instead ("NEET Roll No." for "Roll number"); may be absent. */
+    /** {@code headings}: what a lead list may call the field instead ("Loan Account No" for "Account number"); may be absent. */
     record PackField(String label, Type type, AgentAccess agentAccess, boolean verifyWith, List<String> headings) {
     }
 
@@ -78,7 +78,7 @@ public class StarterPacks implements FieldHeadings {
     }
 
     private final Map<String, Pack> packs = new LinkedHashMap<>();
-    /** Every pack's other headings, as field keys: "neet_roll_no" -> "roll_number". */
+    /** Every pack's other headings, as field keys: "loan_account_no" -> "account_number". */
     private final Map<String, String> headings = new LinkedHashMap<>();
     private final String scriptTemplate;
     private final StageService stages;

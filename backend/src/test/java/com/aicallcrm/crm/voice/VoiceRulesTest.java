@@ -258,7 +258,8 @@ class VoiceRulesTest {
                 }
             }
         }
-        assertThat(all).contains("NEET Roll No", "Father's Name", "Caste Category");
+        assertThat(all).contains("NEET Roll No", "Father's Name", "Caste Category", "Loan Account No", "DOB", "UHID",
+                "Lead ID");
         for (String h : all) {
             // Checked before the standard columns, so a heading must never be one ("Mobile No" would steal the phone).
             assertThat(ImportService.guess(h, List.of(), Map.of())).as(h).startsWith("new:");

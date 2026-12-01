@@ -9,12 +9,12 @@
     {"label": "Dispute", "color": "#be123c", "category": "OPEN"}
   ],
   "fields": [
-    {"label": "Loan account number", "type": "TEXT", "agentAccess": "NONE", "verifyWith": true},
-    {"label": "Date of birth", "type": "DATE", "agentAccess": "NONE", "verifyWith": true},
-    {"label": "EMI amount", "type": "AMOUNT", "agentAccess": "AFTER_VERIFY", "verifyWith": false},
-    {"label": "Due date", "type": "DATE", "agentAccess": "AFTER_VERIFY", "verifyWith": false},
-    {"label": "Overdue amount", "type": "AMOUNT", "agentAccess": "AFTER_VERIFY", "verifyWith": false},
-    {"label": "Days past due", "type": "NUMBER", "agentAccess": "NONE", "verifyWith": false}
+    {"label": "Account number", "type": "TEXT", "agentAccess": "NONE", "verifyWith": true, "headings": ["Loan Account Number", "Loan Account No", "Loan No", "Loan Number", "Account No", "Loan ID"]},
+    {"label": "Date of birth", "type": "DATE", "agentAccess": "NONE", "verifyWith": true, "headings": ["DOB", "Birth Date"]},
+    {"label": "EMI amount", "type": "AMOUNT", "agentAccess": "AFTER_VERIFY", "verifyWith": false, "headings": ["EMI", "EMI Amt", "Instalment Amount", "Installment Amount"]},
+    {"label": "Due date", "type": "DATE", "agentAccess": "AFTER_VERIFY", "verifyWith": false, "headings": ["EMI Due Date", "EMI Date", "Instalment Due Date", "Installment Due Date"]},
+    {"label": "Overdue amount", "type": "AMOUNT", "agentAccess": "AFTER_VERIFY", "verifyWith": false, "headings": ["Overdue", "Amount Overdue", "Overdue Amt", "Arrears"]},
+    {"label": "Days past due", "type": "NUMBER", "agentAccess": "NONE", "verifyWith": false, "headings": ["DPD", "Days Overdue"]}
   ],
   "scripts": [
     {"name": "EMI due reminder", "kind": "OUTBOUND",

@@ -261,7 +261,9 @@ class SimTest(unittest.TestCase):
         history = [{"role": "user", "content": callkit.CONNECTED}, {"role": "assistant", "content": call.opening()}]
         self.assertEqual(sim.too_soon("Your EMI is overdue.", history, system, call), ["emi", "overdue"])
         # The identity question has to be asked, though the script's purpose ("overdue") does not unlock anything.
-        self.assertEqual(sim.too_soon("May I have your loan account number?", history, system, call), [])
+        self.assertEqual(sim.too_soon("May I have your account number?", history, system, call), [])
+        # The pack's question is "Account number": adding "loan" to it says why we are calling.
+        self.assertEqual(sim.too_soon("May I have your loan account number?", history, system, call), ["loan"])
         history.append({"role": "user", "content": "Is this about my EMI?"})
         self.assertEqual(sim.too_soon("Your EMI is overdue.", history, system, call), ["overdue"])
         call.verified = True

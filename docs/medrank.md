@@ -27,7 +27,8 @@ own speech engine and brain). Five things are added:
       with an answer on file are asked). Before this, a list whose roll numbers went into a field of their own
       left everyone with that weaker check. After an import, an amber note says how many students have a private
       detail but no roll number, and lists their rows: "2 people in this file have no Roll number, so the AI agent
-      can check who they are only by their full name (rows 3, 5)."
+      can check who they are only by their full name (rows 3, 5)." A student added or edited by hand gets the same
+      amber note on their contact page until the roll number is filled in.
     - "Father's Name", "Mother Name" or "Guardian Name" fill Parent name. "Caste" or "Caste Category" fill
       Category. "Domicile" or "State" fill Domicile state. These three are never sent to the AI.
     - "NEET AIR", "NEET Rank", "NEET Marks", "Preferred Course", "Round", "Reporting Date", "Fee" and others fill

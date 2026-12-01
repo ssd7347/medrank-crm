@@ -10,12 +10,12 @@
     {"label": "Booked", "color": "#16a34a", "category": "WON"}
   ],
   "fields": [
-    {"label": "Project", "type": "TEXT", "agentAccess": "ANYONE", "verifyWith": false},
-    {"label": "Budget", "type": "AMOUNT", "agentAccess": "AFTER_VERIFY", "verifyWith": false},
-    {"label": "Preferred location", "type": "TEXT", "agentAccess": "ANYONE", "verifyWith": false},
-    {"label": "Property type", "type": "TEXT", "agentAccess": "ANYONE", "verifyWith": false},
-    {"label": "Site visit date", "type": "DATE", "agentAccess": "AFTER_VERIFY", "verifyWith": false},
-    {"label": "Enquiry ID", "type": "TEXT", "agentAccess": "NONE", "verifyWith": true}
+    {"label": "Project", "type": "TEXT", "agentAccess": "ANYONE", "verifyWith": false, "headings": ["Project Name", "Project Interested"]},
+    {"label": "Budget", "type": "AMOUNT", "agentAccess": "AFTER_VERIFY", "verifyWith": false, "headings": ["Budget Range", "Max Budget"]},
+    {"label": "Preferred location", "type": "TEXT", "agentAccess": "ANYONE", "verifyWith": false, "headings": ["Location", "Preferred Area", "Area"]},
+    {"label": "Property type", "type": "TEXT", "agentAccess": "ANYONE", "verifyWith": false, "headings": ["Property", "Type of Property", "Unit Type", "BHK"]},
+    {"label": "Site visit date", "type": "DATE", "agentAccess": "AFTER_VERIFY", "verifyWith": false, "headings": ["Visit Date", "Site Visit", "Site Visit Scheduled"]},
+    {"label": "Enquiry ID", "type": "TEXT", "agentAccess": "NONE", "verifyWith": true, "headings": ["Enquiry No", "Enquiry Number", "Lead ID", "Lead No"]}
   ],
   "scripts": [
     {"name": "Property enquiry follow-up", "kind": "OUTBOUND",

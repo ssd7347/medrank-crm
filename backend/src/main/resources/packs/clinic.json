@@ -9,13 +9,13 @@
     {"label": "Missed appointment", "color": "#ea580c", "category": "OPEN"}
   ],
   "fields": [
-    {"label": "Patient ID", "type": "TEXT", "agentAccess": "NONE", "verifyWith": true},
-    {"label": "Date of birth", "type": "DATE", "agentAccess": "NONE", "verifyWith": true},
-    {"label": "Doctor", "type": "TEXT", "agentAccess": "AFTER_VERIFY", "verifyWith": false},
-    {"label": "Department", "type": "TEXT", "agentAccess": "ANYONE", "verifyWith": false},
-    {"label": "Appointment date", "type": "DATE", "agentAccess": "AFTER_VERIFY", "verifyWith": false},
-    {"label": "Appointment time", "type": "TEXT", "agentAccess": "AFTER_VERIFY", "verifyWith": false},
-    {"label": "Next check-up", "type": "DATE", "agentAccess": "AFTER_VERIFY", "verifyWith": false}
+    {"label": "Patient ID", "type": "TEXT", "agentAccess": "NONE", "verifyWith": true, "headings": ["Patient No", "Patient Number", "UHID", "MRN"]},
+    {"label": "Date of birth", "type": "DATE", "agentAccess": "NONE", "verifyWith": true, "headings": ["DOB", "Birth Date"]},
+    {"label": "Doctor", "type": "TEXT", "agentAccess": "AFTER_VERIFY", "verifyWith": false, "headings": ["Doctor Name", "Consultant"]},
+    {"label": "Department", "type": "TEXT", "agentAccess": "ANYONE", "verifyWith": false, "headings": ["Dept", "Speciality", "Specialty"]},
+    {"label": "Appointment date", "type": "DATE", "agentAccess": "AFTER_VERIFY", "verifyWith": false, "headings": ["Appt Date"]},
+    {"label": "Appointment time", "type": "TEXT", "agentAccess": "AFTER_VERIFY", "verifyWith": false, "headings": ["Appt Time"]},
+    {"label": "Next check-up", "type": "DATE", "agentAccess": "AFTER_VERIFY", "verifyWith": false, "headings": ["Next Checkup", "Next Check Up Date", "Next Visit Date"]}
   ],
   "scripts": [
     {"name": "Clinic appointment reminder", "kind": "OUTBOUND",
