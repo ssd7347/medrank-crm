@@ -1014,6 +1014,25 @@ def reason_words(said: str, allowed: str) -> list[str]:
     return list(dict.fromkeys(w for w in REASON_WORDS.findall(said.lower()) if w not in ok))
 
 
+# ASCII, as in Java, so that \w and \b mean the same in both.
+PROMISE = re.compile(SPEC["promise_words"], re.ASCII)
+NOT_WORDS = re.compile(SPEC["not_words"], re.ASCII)
+CLAUSE_BREAK = re.compile(SPEC["clause_break"], re.ASCII)
+
+
+def promises(said: str) -> list[str]:
+    """FactGuard.promises(): the promises of a result in a reply (a guarantee, an "assured" seat, "you will definitely
+    get a seat"), leaving out what follows a "no" in the same clause ("No one can guarantee a seat")."""
+    s = (said or "").lower()
+    out = []
+    for m in PROMISE.finditer(s):
+        before = s[:m.start()]
+        clause = max((b.end() for b in CLAUSE_BREAK.finditer(before)), default=0)
+        if not NOT_WORDS.search(before[clause:]):
+            out.append(m.group())
+    return list(dict.fromkeys(out))
+
+
 def may_mention(system: str, opening: str) -> str:
     """LlmBrain.mayMention: the opening line and the identity questions (the call reason in the context does not count)."""
     return opening + " " + " ".join(re.findall(r'"ask_for":"([^"]*)"', system))
@@ -1125,6 +1144,8 @@ def check(rec: dict, crm_net: bool = False) -> list[str]:
             for amount in re.findall(r"\d[\d,]*(?:\.\d+)? rupees", text):
                 if not re.search(r"(?<![\d,.])" + re.escape(amount), tool_text):
                     problems.append(f"message {i}: says an amount no tool returned ({amount})")
+            if promised := promises(text):
+                problems.append(f"message {i}: promises a result ({', '.join(promised)})")
             problems += [f"message {i}: {p}" for p in ungrounded(low, heard)]
             if WRITTEN_CALL.search(text) or any(n.replace("_", "") in low.replace("_", "") for n in TOOL_NAMES):
                 problems.append(f"message {i}: speaks a tool call aloud")

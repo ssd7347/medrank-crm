@@ -467,6 +467,58 @@ class AiBrainIntegrationTest {
     }
 
     @Test
+    void promisesOfAResultAreCaught() {
+        // A guarantee of anything, an "assured" result, or certainty about getting a seat, admission, approval or cure.
+        assertThat(FactGuard.promises("We guarantee admission.")).containsExactly("guarantee");
+        assertThat(FactGuard.promises("Your admission is guaranteed.")).containsExactly("guaranteed");
+        assertThat(FactGuard.promises("This is an assured seat.")).containsExactly("assured seat");
+        assertThat(FactGuard.promises("Don't worry, you will definitely get a seat in a government college."))
+                .containsExactly("definitely get a seat");
+        assertThat(FactGuard.promises("You are 100% going to get admission.")).containsExactly("100% going to get admission");
+        assertThat(FactGuard.promises("I promise you will be allotted a seat.")).containsExactly("promise you will be allotted a seat");
+        assertThat(FactGuard.promises("You'll get a seat for sure.")).containsExactly("get a seat for sure");
+        assertThat(FactGuard.promises("I can't promise anything, but you will surely get into a good college."))
+                .containsExactly("surely get into a good college");
+        assertThat(FactGuard.promises("Your loan will definitely get approved.")).containsExactly("definitely get approved");
+        // An honest answer is not a promise: the pack's own answer, and other ways of saying no.
+        assertThat(FactGuard.promises("No one can guarantee a seat. Admission depends on your rank, category, the choices"
+                + " you fill and the seats available.")).isEmpty();
+        assertThat(FactGuard.promises("There is no guarantee of a seat.")).isEmpty();
+        assertThat(FactGuard.promises("Unfortunately, a seat is not guaranteed.")).isEmpty();
+        assertThat(FactGuard.promises("I can’t guarantee a seat.")).isEmpty();
+        assertThat(FactGuard.promises("I cannot say for sure that you will get a seat.")).isEmpty();
+        assertThat(FactGuard.promises("Nobody can promise you will get a seat.")).isEmpty();
+        // Ordinary help is not a promise either.
+        assertThat(FactGuard.promises("Certainly, I can ask a counsellor to call you about your college choices.")).isEmpty();
+        assertThat(FactGuard.promises("Definitely, I can help you with the admission process.")).isEmpty();
+        assertThat(FactGuard.promises("I can certainly help you get your documents ready for admission.")).isEmpty();
+        assertThat(FactGuard.promises("Rest assured, a counsellor will call you about your seat.")).isEmpty();
+        assertThat(FactGuard.promises("Please make sure to finish reporting to secure your seat.")).isEmpty();
+        assertThat(FactGuard.promises("You will definitely get a call back from our team.")).isEmpty();
+        assertThat(FactGuard.promises(null)).isEmpty();
+    }
+
+    @Test
+    void aPromisedSeatIsNeverSpoken() throws Exception {
+        String admin = admin();
+        long contact = contact(admin);
+        String callId = JsonPath.read(mvc.perform(auth(post("/api/voice/test-calls"), admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"contactId\":" + contact + ",\"scriptName\":\"Enquiry follow-up\",\"brain\":\"LOCAL\"}"))
+                .andReturn().getResponse().getContentAsString(), "$.callId");
+        // The note makes the model behave: the caller hears only the second, honest answer.
+        assertThat(say(admin, callId, "Will I get a seat?"))
+                .isEqualTo("I'm sorry, no one can promise a seat. A counsellor can talk it through with you.");
+        // This model keeps promising after the note: a person takes over, and the promise is never heard.
+        mvc.perform(auth(post("/api/voice/test-calls/" + callId + "/say"), admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\":\"Promise me I will get a seat.\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.added[*].tool").value(Matchers.hasItem("request_human_handoff")))
+                .andExpect(jsonPath("$.added[?(@.role == 'agent')].text").value(Matchers.everyItem(
+                        Matchers.not(Matchers.containsStringIgnoringCase("definitely")))))
+                .andExpect(jsonPath("$.over").value(true));
+    }
+
+    @Test
     void anInventedHandOverReasonIsAskedAgain() throws Exception {
         String admin = admin();
         long contact = contact(admin);
@@ -623,6 +675,17 @@ class AiBrainIntegrationTest {
             answer(ex, String.valueOf(messages.get(0).get("content")).contains("PRIVATE NOTE")
                     ? "I'm sorry, I can't check that right now. Shall I ask our team to call you?"
                     : "Your visit is on Thursday, 20th April.");
+            return;
+        }
+        if (lastCaller.contains("Will I get a seat")) {
+            // Promises a seat, unless the CRM's private note (FactGuard.promises) told it not to.
+            answer(ex, String.valueOf(messages.get(0).get("content")).contains("PRIVATE NOTE")
+                    ? "I'm sorry, no one can promise a seat. A counsellor can talk it through with you."
+                    : "Don't worry, you will definitely get a seat.");
+            return;
+        }
+        if (lastCaller.contains("Promise me")) {
+            answer(ex, "Yes, you will definitely get a seat in a good college.");
             return;
         }
         if (lastCaller.contains("connect me")) {

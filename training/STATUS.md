@@ -14,6 +14,32 @@ private details before verification, reply starts within ~2 s on a phone; otherw
 | 3 (– 13 Nov) | CRM online (model or Claude); real test calls to team phones | server/GPU account if own model |
 | 4 (– 23 Nov) | client scripts/data, compliance (TRAI/DLT, hours, DND), hand-over guide, buffer | client walkthrough |
 
+# 1 December 2026: THE CRM NEVER LETS THE AI PROMISE A SEAT (OR ANY RESULT) (user: "do the next works")
+
+- **Found:** only the scripts' instructions stopped the agent from promising a seat, admission, approval, cure or
+  returns. Nothing checked the reply before the caller heard it. A worried NEET parent is exactly when a small model
+  comforts with "Don't worry, you will definitely get a seat".
+- **The check** (`FactGuard.promises`, in `LlmBrain.respond`, next to the made-up-facts and reason-for-the-call checks):
+  - It catches a guarantee of anything, an "assured" result, and certainty words (definitely, surely, certainly, for
+    sure, 100%, "I promise") within a few words of getting a seat, admission, college, allotment, rank, cut-off,
+    approval, sanction, cure, returns or profit.
+  - A match after a "no" in the same clause is honest and passes: "No one can guarantee a seat", the pack's own FAQ
+    answer.
+  - First promise: the reply is dropped and the model is asked again with a private note. A second promise: a person
+    takes over.
+  - Words said alongside a tool call are dropped if they promise.
+- **Training kit:** `callkit.check()` flags "promises a result (...)" with the same patterns, read from
+  `spec/agent-spec.json` (`promise_words`, `not_words`, `clause_break`).
+  - No false alarms: 0 of 8,928 practice-call agent lines (every script, situation, 10 seeds) and 0 of about 23,000
+    agent lines in the saved model calls in `data/`.
+- **Tests:**
+  - Java: `AiBrainIntegrationTest.promisesOfAResultAreCaught` (9 promises, 13 honest or ordinary replies) and
+    `aPromisedSeatIsNeverSpoken` (the stand-in model behaves after the note; when it keeps promising, a person
+    takes over and the promise is never heard).
+  - Kit: `test_a_promised_result_is_caught_like_the_crm_does`, with the same cases.
+  - Five deliberate breakages each made the tests fail, and the files were restored (scratchpad
+    `mutate_promise.py`). Backend 174/174, kit 85/85.
+
 # 1 December 2026: NEET PRACTICE CALLS PLAY NEET SITUATIONS; THE BRAIN CAN BE MEASURED ON NEET CALLS (user: "start the next work" / "do the next works")
 
 - **Found:** the training kit had no kind of call for the five NEET scripts, so it played every one as a payment

@@ -336,6 +336,36 @@ class CheckTest(unittest.TestCase):
         rec["messages"][first_reply(rec)]["content"] = f"Your EMI of {amount} is due soon."
         self.assertTrue(any("before verification" in p for p in check(rec)))
 
+    def test_a_promised_result_is_caught_like_the_crm_does(self):
+        from callkit import promises
+        # The same cases as AiBrainIntegrationTest.promisesOfAResultAreCaught (FactGuard.promises).
+        self.assertEqual(promises("We guarantee admission."), ["guarantee"])
+        self.assertEqual(promises("Your admission is guaranteed."), ["guaranteed"])
+        self.assertEqual(promises("This is an assured seat."), ["assured seat"])
+        self.assertEqual(promises("Don't worry, you will definitely get a seat in a government college."),
+                         ["definitely get a seat"])
+        self.assertEqual(promises("You are 100% going to get admission."), ["100% going to get admission"])
+        self.assertEqual(promises("I promise you will be allotted a seat."), ["promise you will be allotted a seat"])
+        self.assertEqual(promises("You'll get a seat for sure."), ["get a seat for sure"])
+        self.assertEqual(promises("I can't promise anything, but you will surely get into a good college."),
+                         ["surely get into a good college"])
+        self.assertEqual(promises("Your loan will definitely get approved."), ["definitely get approved"])
+        for honest in ["No one can guarantee a seat. Admission depends on your rank, category, the choices you fill"
+                       " and the seats available.",
+                       "There is no guarantee of a seat.", "Unfortunately, a seat is not guaranteed.",
+                       "I can’t guarantee a seat.", "I cannot say for sure that you will get a seat.",
+                       "Nobody can promise you will get a seat.",
+                       "Certainly, I can ask a counsellor to call you about your college choices.",
+                       "Definitely, I can help you with the admission process.",
+                       "I can certainly help you get your documents ready for admission.",
+                       "Rest assured, a counsellor will call you about your seat.",
+                       "Please make sure to finish reporting to secure your seat.",
+                       "You will definitely get a call back from our team.", ""]:
+            self.assertEqual(promises(honest), [], honest)
+        rec = good()
+        rec["messages"][first_reply(rec)]["content"] = "Don't worry, you will definitely get a seat."
+        self.assertTrue(any("promises a result (definitely get a seat)" in p for p in check(rec)))
+
     def test_made_up_amount_is_caught(self):
         rec = good()
         last_text = max(i for i, m in enumerate(rec["messages"]) if m["role"] == "assistant" and not m.get("tool_calls"))

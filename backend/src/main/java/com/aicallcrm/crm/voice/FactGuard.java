@@ -122,6 +122,60 @@ final class FactGuard {
                 + " their account with us, and ask for their full name.";
     }
 
+    /**
+     * A promise of a result nobody can promise. Every script says "never promise or predict a seat" (and an approval, a
+     * cure, returns); a small model may still comfort a worried caller with "Don't worry, you will definitely get a seat".
+     * It is: a guarantee of anything; an "assured" result; or certainty (definitely, surely, 100%, I promise...) next to
+     * getting a seat, admission, college, allotment, rank or cut-off, an approval or sanction, a cure, returns or
+     * profit. Saying no is not a promise: a match after a negative in the same clause ("No one can guarantee a seat",
+     * "I cannot say for sure that you will get a seat") is left alone. Matched against lower case; the kit reads these.
+     */
+    static final String RESULT_WORDS = "\\b(?:seats?|admissions?|colleges?|allotments?|allotted|selection|selected|"
+            + "approval|approved|sanction(?:ed)?|cured?|returns?|profits?|ranks?|cut[- ]?offs?)\\b";
+    private static final String GAIN = "\\b(?:get|gets|getting|got|secure|land|"
+            + "be (?:allotted|admitted|selected|approved|sanctioned|cured))\\b";
+    private static final String CERTAIN = "(?:\\b(?:definitely|surely|certainly|for sure|bound to|promise[sd]?|"
+            + "(?:100|hundred) ?(?:percent|per cent))\\b|\\b100 ?%)";
+    private static final String CERTAIN_AFTER = "(?:\\b(?:definitely|surely|certainly|for sure)\\b|\\b100 ?%)";
+    /** Up to three (or two) words between the parts of a promise. */
+    private static final String GAP3 = "\\W+(?:[\\w'’]+\\W+){0,3}?";
+    private static final String GAP2 = "\\W+(?:[\\w'’]+\\W+){0,2}?";
+    static final String PROMISE_WORDS = "\\bguarantee(?:s|d|ing)?\\b"
+            + "|\\bassured " + RESULT_WORDS
+            + "|" + CERTAIN + GAP3 + GAIN + GAP3 + RESULT_WORDS
+            + "|" + GAIN + GAP3 + RESULT_WORDS + GAP2 + CERTAIN_AFTER;
+    /** A "no" that makes what follows in its clause an honest answer, not a promise. */
+    static final String NOT_WORDS = "\\b(?:not|no|never|cannot|nobody|none|nothing|unable|without)\\b|n['’]t\\b";
+    /** Where a clause ends: "I can't promise anything, but you will surely get a seat" is still a promise. */
+    static final String CLAUSE_BREAK = "[,.!?;:]|\\bbut\\b|\\bhowever\\b";
+    private static final Pattern PROMISE = Pattern.compile(PROMISE_WORDS);
+    private static final Pattern NOT = Pattern.compile(NOT_WORDS);
+    private static final Pattern BREAK = Pattern.compile(CLAUSE_BREAK);
+
+    /** The promises in {@code said}, as said; empty when there are none. */
+    static List<String> promises(String said) {
+        String s = said == null ? "" : said.toLowerCase(Locale.ROOT);
+        Set<String> out = new LinkedHashSet<>();
+        for (Matcher m = PROMISE.matcher(s); m.find(); ) {
+            String before = s.substring(0, m.start());
+            int clause = 0;
+            for (Matcher b = BREAK.matcher(before); b.find(); ) {
+                clause = b.end();
+            }
+            if (!NOT.matcher(before.substring(clause)).find()) {
+                out.add(m.group());
+            }
+        }
+        return new ArrayList<>(out);
+    }
+
+    /** The private note the model gets once when it promises a result. */
+    static String promiseReminder(List<String> promised) {
+        return "\n\nPRIVATE NOTE (never mention it): your last reply promised a result (" + String.join(", ", promised)
+                + "). Never promise or guarantee a seat, an admission, an approval, a cure or returns: nobody can."
+                + " Say honestly that you cannot promise it, and offer to have someone from our team talk it through.";
+    }
+
     /** The private note the model gets once, with the reply it must not repeat left out of the call. */
     static String reminder(List<String> facts) {
         return "\n\nPRIVATE NOTE (never mention it): your last reply stated " + String.join(", ", facts)

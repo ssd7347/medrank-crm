@@ -197,8 +197,10 @@ public class LlmBrain {
                 String factNote = "";
                 // Set once a reply named the reason for the call before the identity check (FactGuard.reasonWords).
                 String reasonNote = "";
+                // Set once a reply promised a result nobody can promise (FactGuard.promises).
+                String promiseNote = "";
                 for (int round = 0; round < MAX_ROUNDS; round++) {
-                    Reply r = s.client.chat(s.system + factNote + reasonNote, s.history, specs);
+                    Reply r = s.client.chat(s.system + factNote + reasonNote + promiseNote, s.history, specs);
                     if (r.toolCalls().isEmpty()) {
                         String text = brief(spoken(r.text()));
                         if (text.isEmpty()) {
@@ -213,6 +215,17 @@ public class LlmBrain {
                                 continue;
                             }
                             text = FactGuard.reasonFallback(said);
+                        }
+                        List<String> promised = FactGuard.promises(text);
+                        if (!promised.isEmpty()) {
+                            // The caller never hears it: one more try with a note, then a person takes over.
+                            log.info("Call {}: the {} brain promised a result: {}", callId, s.kind, promised);
+                            if (promiseNote.isEmpty()) {
+                                promiseNote = FactGuard.promiseReminder(promised);
+                                continue;
+                            }
+                            handOver(callId, s, "The AI agent kept promising a result (" + String.join(", ", promised) + ").", out);
+                            return out;
                         }
                         List<String> made = FactGuard.unheard(text, heard(s));
                         if (!made.isEmpty()) {
@@ -251,9 +264,10 @@ public class LlmBrain {
                     }
                     s.history.add(Message.assistant(r.text(), r.toolCalls(), r.raw()));
                     String alongside = brief(spoken(r.text()));
-                    // Words said alongside a tool call are spoken only if they invent nothing and give nothing away;
-                    // the tools still run.
-                    if (!alongside.isEmpty() && FactGuard.unheard(alongside, heard(s)).isEmpty() && tooSoon(s, alongside).isEmpty()) {
+                    // Words said alongside a tool call are spoken only if they invent nothing, give nothing away and
+                    // promise nothing; the tools still run.
+                    if (!alongside.isEmpty() && FactGuard.unheard(alongside, heard(s)).isEmpty() && tooSoon(s, alongside).isEmpty()
+                            && FactGuard.promises(alongside).isEmpty()) {
                         out.add(Line.agent(alongside));
                     }
                     String callerWords = callerWords(s);

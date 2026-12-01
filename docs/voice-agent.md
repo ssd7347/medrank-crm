@@ -222,6 +222,26 @@ flagged. An opening that does not say the call may be recorded is flagged too: i
 (compliance checklist 2.2; scripts approved between 15 and 17 November 2026 lack it). Review these with the
 customer's compliance adviser before going live.
 
+## Never promising a result
+
+Every reply from our own model is also checked for a promise nobody can keep (`FactGuard.promises`, in `LlmBrain`):
+- a guarantee of anything ("Your admission is guaranteed");
+- an "assured" result ("an assured seat");
+- certainty about getting a result. That means words like definitely, surely, certainly, for sure, 100% or "I promise"
+  within a few words of getting a seat, admission, college, allotment, rank or cut-off, an approval or sanction, a
+  cure, returns or profit. Examples: "Don't worry, you will definitely get a seat", "You'll get a seat for sure".
+
+Saying no is not a promise. A match that comes after a "no" in the same clause is left alone: "No one can guarantee a
+seat" and "I cannot say for sure that you will get a seat" both pass. A "no" before a comma or "but" does not count,
+so "I can't promise anything, but you will surely get into a good college" is still caught. Ordinary help passes
+too, for example "Certainly, I can ask a counsellor to call you" and "You will definitely get a call back".
+
+The caller never hears a promise. The model is asked again with a private note. If it promises again, a person takes
+over, the same hand-over as when the model fails.
+
+Words the model says alongside a tool call are dropped if they promise something; the tool still runs. The training
+kit's checker flags the same replies with the same patterns (`training/spec/agent-spec.json`).
+
 ## When the model gets stuck
 
 If the model is about to say, word for word, the reply it already gave the last two times, the caller does not hear it a

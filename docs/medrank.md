@@ -2,7 +2,7 @@
 
 This is the AI Call CRM (tag `common-crm-v1` in `ssd7347/ai-call-crm`) set up for MedRank, a NEET UG
 admission-counselling company. It keeps everything the common CRM has, including the real AI phone calls (Plivo, our
-own speech engine and brain). Four things are added:
+own speech engine and brain). Five things are added:
 
 - **The "NEET UG counselling (MedRank)" starter pack** (`backend/src/main/resources/packs/neet_counselling.json`),
   listed first. It adds:
@@ -26,6 +26,11 @@ own speech engine and brain). Four things are added:
   choice filling, an allotted seat, a rank, a score or cut-off, a college, MBBS or BDS, or documents, unless the
   opening, an identity question or the caller used the word first (`FactGuard.REASON_WORDS`). The company's name
   "MedRank" does not count as "rank".
+- **A promised seat is never spoken.** The scripts tell the agent never to promise a seat, and the CRM also checks
+  every reply before the caller hears it (`FactGuard.promises`, see "Never promising a result" in
+  `docs/voice-agent.md`). The checked replies include "Don't worry, you will definitely get a seat", "Your admission
+  is guaranteed" and "an assured seat". The pack's own honest answer, "No one can guarantee a seat", passes. On a
+  promise the model is asked again; if it promises again, a person takes over.
 - **The browser-tab icon is MedRank's shield** (`frontend/src/app/favicon.ico`, cropped from the MedRank Academy
   logo). The logo in the menu and on the login page is a setting, not code: upload the shield in **Company
   settings** (PNG, JPEG or WebP, up to 300 KB). The full logo with its words is too small to read there.

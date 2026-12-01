@@ -112,6 +112,9 @@ class TrainingSpecTest {
         spec.put("reason_fallback", FactGuard.REASON_FALLBACK);
         spec.put("reason_fallback_ai", FactGuard.REASON_FALLBACK_AI);
         spec.put("ai_question_words", FactGuard.AI_QUESTION);
+        spec.put("promise_words", FactGuard.PROMISE_WORDS);
+        spec.put("not_words", FactGuard.NOT_WORDS);
+        spec.put("clause_break", FactGuard.CLAUSE_BREAK);
         spec.put("opt_out_words", CallerSignals.OPT_OUT);
         spec.put("callback_words", CallerSignals.CALLBACK);
         spec.put("no_callback_words", CallerSignals.NO_CALLBACK);
