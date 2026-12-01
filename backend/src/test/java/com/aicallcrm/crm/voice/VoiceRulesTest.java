@@ -208,6 +208,36 @@ class VoiceRulesTest {
         assertThat(ImportService.guess("Customer ID", List.of("10234", "10235"), none)).isEqualTo("new:TEXT");
         assertThat(ImportService.guess("Plan", List.of("Gold", "Silver"), none)).isEqualTo("new:TEXT");
         assertThat(ImportService.guess("Visits", List.of("3", "7"), none)).isEqualTo("new:NUMBER");
+        // Another name for a field (a starter pack's "headings") is used only once that field exists.
+        Map<String, String> headings = Map.of("neet_roll_no", "roll_number");
+        assertThat(ImportService.guess("NEET Roll No.", List.of("NR4417"), none, headings)).isEqualTo("new:TEXT");
+        Map<String, FieldDefinition> roll = Map.of("roll_number", new FieldDefinition("roll_number", "Roll number",
+                FieldDefinition.Type.TEXT));
+        assertThat(ImportService.guess("NEET Roll No.", List.of("NR4417"), roll, headings)).isEqualTo("field:roll_number");
+        assertThat(ImportService.guess("Mobile No", List.of(), roll, headings)).isEqualTo("phone");
+    }
+
+    @Test
+    void starterPackHeadingsTakeNoStandardColumnAndNoNeetPgData() throws Exception {
+        tools.jackson.databind.ObjectMapper json = new tools.jackson.databind.ObjectMapper();
+        java.nio.file.Path dir = java.nio.file.Path.of(getClass().getResource("/packs").toURI());
+        List<String> all = new java.util.ArrayList<>();
+        try (var files = java.nio.file.Files.list(dir)) {
+            for (java.nio.file.Path p : files.filter(f -> f.toString().endsWith(".json")).toList()) {
+                for (var field : json.readTree(p.toFile()).get("fields")) {
+                    if (field.has("headings")) {
+                        field.get("headings").forEach(h -> all.add(h.asString()));
+                    }
+                }
+            }
+        }
+        assertThat(all).contains("NEET Roll No", "Father's Name", "Caste Category");
+        for (String h : all) {
+            // Checked before the standard columns, so a heading must never be one ("Mobile No" would steal the phone).
+            assertThat(ImportService.guess(h, List.of(), Map.of())).as(h).startsWith("new:");
+            // A NEET PG candidate's details do not belong in the NEET UG fields (docs/medrank.md).
+            assertThat(List.of(FieldService.keyOf(h).split("_"))).as(h).doesNotContain("pg");
+        }
     }
 
     @Test

@@ -26,6 +26,7 @@ import com.aicallcrm.crm.assistant.AssistantService.FaqRequest;
 import com.aicallcrm.crm.audit.AuditService;
 import com.aicallcrm.crm.common.ApiException;
 import com.aicallcrm.crm.contact.FieldDefinition.AgentAccess;
+import com.aicallcrm.crm.contact.FieldHeadings;
 import com.aicallcrm.crm.contact.FieldDefinition.Type;
 import com.aicallcrm.crm.contact.FieldService;
 import com.aicallcrm.crm.contact.FieldService.FieldRequest;
@@ -45,7 +46,7 @@ import tools.jackson.databind.ObjectMapper;
  * switched off, because both still contain [placeholders] only the customer can fill in.
  */
 @Service
-public class StarterPacks {
+public class StarterPacks implements FieldHeadings {
 
     /** Shown in this order. Each id is a file {@code packs/<id>.json}. */
     static final List<String> IDS = List.of("neet_counselling", "clinic", "finance", "real_estate", "education",
@@ -55,7 +56,8 @@ public class StarterPacks {
     record PackStage(String label, String color, Category category) {
     }
 
-    record PackField(String label, Type type, AgentAccess agentAccess, boolean verifyWith) {
+    /** {@code headings}: what a lead list may call the field instead ("NEET Roll No." for "Roll number"); may be absent. */
+    record PackField(String label, Type type, AgentAccess agentAccess, boolean verifyWith, List<String> headings) {
     }
 
     record PackScript(String name, ScriptKind kind, String purpose, String opening) {
@@ -76,6 +78,8 @@ public class StarterPacks {
     }
 
     private final Map<String, Pack> packs = new LinkedHashMap<>();
+    /** Every pack's other headings, as field keys: "neet_roll_no" -> "roll_number". */
+    private final Map<String, String> headings = new LinkedHashMap<>();
     private final String scriptTemplate;
     private final StageService stages;
     private final FieldService fields;
@@ -98,12 +102,27 @@ public class StarterPacks {
             } catch (IOException e) {
                 throw new UncheckedIOException("Starter pack " + id, e);
             }
+            for (PackField f : packs.get(id).fields()) {
+                String key = FieldService.keyOf(f.label());
+                for (String h : f.headings() == null ? List.<String>of() : f.headings()) {
+                    String other = headings.putIfAbsent(FieldService.keyOf(h), key);
+                    if (other != null && !other.equals(key)) {
+                        throw new IllegalStateException("Starter pack " + id + ": the heading \"" + h
+                                + "\" is already another field's (" + other + ")");
+                    }
+                }
+            }
         }
         try (InputStream in = new ClassPathResource("packs/script-template.txt").getInputStream()) {
             scriptTemplate = new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    @Override
+    public Map<String, String> headings() {
+        return Map.copyOf(headings);
     }
 
     public List<PackSummary> all() {

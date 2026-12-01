@@ -11,19 +11,19 @@
     {"label": "Admitted", "color": "#16a34a", "category": "WON"}
   ],
   "fields": [
-    {"label": "Roll number", "type": "TEXT", "agentAccess": "NONE", "verifyWith": true},
-    {"label": "Parent name", "type": "TEXT", "agentAccess": "NONE", "verifyWith": false},
-    {"label": "Course wanted", "type": "TEXT", "agentAccess": "AFTER_VERIFY", "verifyWith": false},
-    {"label": "NEET score", "type": "NUMBER", "agentAccess": "AFTER_VERIFY", "verifyWith": false},
-    {"label": "NEET All India Rank", "type": "NUMBER", "agentAccess": "AFTER_VERIFY", "verifyWith": false},
-    {"label": "Category", "type": "TEXT", "agentAccess": "NONE", "verifyWith": false},
-    {"label": "Domicile state", "type": "TEXT", "agentAccess": "NONE", "verifyWith": false},
-    {"label": "Counselling round", "type": "TEXT", "agentAccess": "AFTER_VERIFY", "verifyWith": false},
-    {"label": "Choice filling deadline", "type": "DATE", "agentAccess": "AFTER_VERIFY", "verifyWith": false},
-    {"label": "Documents pending", "type": "TEXT", "agentAccess": "AFTER_VERIFY", "verifyWith": false},
-    {"label": "Fee due", "type": "AMOUNT", "agentAccess": "AFTER_VERIFY", "verifyWith": false},
-    {"label": "Fee due date", "type": "DATE", "agentAccess": "AFTER_VERIFY", "verifyWith": false},
-    {"label": "Reporting deadline", "type": "DATE", "agentAccess": "AFTER_VERIFY", "verifyWith": false}
+    {"label": "Roll number", "type": "TEXT", "agentAccess": "NONE", "verifyWith": true, "headings": ["Roll No", "NEET Roll No", "NEET Roll Number", "NEET UG Roll No", "NEET UG Roll Number"]},
+    {"label": "Parent name", "type": "TEXT", "agentAccess": "NONE", "verifyWith": false, "headings": ["Parents Name", "Parent's Name", "Father Name", "Father's Name", "Mother Name", "Mother's Name", "Guardian Name", "Guardian's Name", "Parent/Guardian Name", "Father/Guardian Name"]},
+    {"label": "Course wanted", "type": "TEXT", "agentAccess": "AFTER_VERIFY", "verifyWith": false, "headings": ["Course", "Preferred Course", "Course Preferred", "Interested Course", "Course Interested", "Course Interested In"]},
+    {"label": "NEET score", "type": "NUMBER", "agentAccess": "AFTER_VERIFY", "verifyWith": false, "headings": ["NEET UG Score", "NEET Marks", "NEET UG Marks", "NEET Mark"]},
+    {"label": "NEET All India Rank", "type": "NUMBER", "agentAccess": "AFTER_VERIFY", "verifyWith": false, "headings": ["NEET AIR", "NEET UG AIR", "NEET Rank", "NEET UG Rank", "NEET UG All India Rank"]},
+    {"label": "Category", "type": "TEXT", "agentAccess": "NONE", "verifyWith": false, "headings": ["Caste", "Caste Category", "Reservation Category", "Social Category"]},
+    {"label": "Domicile state", "type": "TEXT", "agentAccess": "NONE", "verifyWith": false, "headings": ["Domicile", "State of Domicile", "Home State", "State"]},
+    {"label": "Counselling round", "type": "TEXT", "agentAccess": "AFTER_VERIFY", "verifyWith": false, "headings": ["Round", "Round No", "Counselling Round No"]},
+    {"label": "Choice filling deadline", "type": "DATE", "agentAccess": "AFTER_VERIFY", "verifyWith": false, "headings": ["Choice Filling Last Date", "Choice Filling Date", "Choice Filling End Date", "Last Date for Choice Filling"]},
+    {"label": "Documents pending", "type": "TEXT", "agentAccess": "AFTER_VERIFY", "verifyWith": false, "headings": ["Pending Documents", "Pending Docs", "Documents Required"]},
+    {"label": "Fee due", "type": "AMOUNT", "agentAccess": "AFTER_VERIFY", "verifyWith": false, "headings": ["Fee", "Fees", "Fee Amount", "Counselling Fee", "Balance Fee", "Pending Fee", "Amount Due"]},
+    {"label": "Fee due date", "type": "DATE", "agentAccess": "AFTER_VERIFY", "verifyWith": false, "headings": ["Fee Date", "Fee Last Date", "Fee Due On", "Payment Due Date", "Last Date for Fee Payment"]},
+    {"label": "Reporting deadline", "type": "DATE", "agentAccess": "AFTER_VERIFY", "verifyWith": false, "headings": ["Reporting Date", "Reporting Last Date", "Last Date of Reporting", "Last Date for Reporting"]}
   ],
   "scripts": [
     {"name": "NEET enquiry follow-up", "kind": "OUTBOUND",

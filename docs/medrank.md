@@ -20,6 +20,22 @@ own speech engine and brain). Five things are added:
     recorded, and nothing about why it calls until the identity check. The agent never promises or predicts a
     seat, college or cut-off, never advises which college to choose (a counsellor does), and hands anything about
     refunds, upgrading, resigning or exiting a seat to a person.
+  - **Lead-list headings**: an imported list's own headings fill these fields. The full lists are under
+    `headings` in the pack file.
+    - "Roll No", "NEET Roll No" or "NEET UG Roll Number" fill the Roll number, which the identity check asks for.
+      If a student's roll number is empty, the check asks only for their full name (`VoiceTools`: only questions
+      with an answer on file are asked). Before this, a list whose roll numbers went into a field of their own
+      left everyone with that weaker check.
+    - "Father's Name", "Mother Name" or "Guardian Name" fill Parent name. "Caste" or "Caste Category" fill
+      Category. "Domicile" or "State" fill Domicile state. These three are never sent to the AI.
+    - "NEET AIR", "NEET Rank", "NEET Marks", "Preferred Course", "Round", "Reporting Date", "Fee" and others fill
+      the matching fields.
+    - Nothing with "PG" in it is matched: a NEET PG rank or score becomes a field of its own and never fills the
+      UG fields.
+    - Bare "AIR", "Rank", "Score" or "Marks" are left out too, because they could be from a PG list. Map those
+      by hand in the import preview when the list is a UG one.
+    - When two columns fit one field ("Father's Name" and "Mother Name"), the second becomes its own field. Set
+      it to "Never" in Custom fields.
   - **Knowledge-base answers** (switched off until filled in): what MedRank does, the counselling fee, "Can you
     guarantee a seat?" (no), the next counselling round, the documents needed, and how to book a counsellor.
 - **The reason guard knows NEET calls.** Before the identity check, the agent may not say NEET, counselling,

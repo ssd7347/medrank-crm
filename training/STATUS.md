@@ -14,6 +14,34 @@ private details before verification, reply starts within ~2 s on a phone; otherw
 | 3 (– 13 Nov) | CRM online (model or Claude); real test calls to team phones | server/GPU account if own model |
 | 4 (– 23 Nov) | client scripts/data, compliance (TRAI/DLT, hours, DND), hand-over guide, buffer | client walkthrough |
 
+# 1 December 2026: A MEDRANK LEAD LIST'S OWN HEADINGS FILL THE NEET FIELDS (user: "do the next works")
+
+- **Found:** the import linked a column to a custom field only when the heading spelled the field's name exactly. A
+  MedRank sheet has "NEET Roll No.", "Father's Name", "Caste Category" or "NEET AIR". Each of those became a new field
+  of its own. New fields default to "only after verification", so the AI could be given the parent's name and the
+  caste category, which the pack says must never reach it. The real Roll number field stayed empty, so the identity
+  check fell back to the full name alone (`VoiceTools` asks only questions with an answer on file).
+- **Change:**
+  - Each pack field may list `headings`, the other names a lead list gives it. The NEET pack lists them for all 13
+    fields.
+  - The import preview suggests that field when it exists (`FieldHeadings`, which `StarterPacks` implements;
+    `ImportService.guess`).
+  - One field is suggested for one column only. A second column ("Mother Name" after "Father Name") becomes its own
+    field instead of overwriting the first.
+  - The app refuses to start if one heading names two fields.
+- **Left out on purpose:**
+  - Nothing with "PG" is matched, so NEET PG data never fills UG fields.
+  - Bare "AIR", "Rank", "Score" and "Marks" are also left out, because they could come from a PG list.
+  - No heading may look like a standard column (name, phone, email...).
+  - All three are held by a test.
+- **Tests:**
+  - `CustomisationIntegrationTest` imports a NEET sheet end to end. The roll number, parent name, category, UG rank
+    and course fill the pack's fields, and "NEET PG Rank" becomes its own field.
+  - `VoiceRulesTest`: a heading counts only when its field exists, and no pack heading is a standard column or says
+    PG.
+  - Seven deliberate breakages each failed the tests, with the files restored (scratchpad `mutate_headings.py`).
+    Backend 175/175.
+
 # 1 December 2026: THE CRM NEVER LETS THE AI PROMISE A SEAT (OR ANY RESULT) (user: "do the next works")
 
 - **Found:** only the scripts' instructions stopped the agent from promising a seat, admission, approval, cure or

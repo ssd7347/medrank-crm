@@ -125,6 +125,12 @@ Sign in as the admin:
 ## 4. Load their data
 
 1. **Import from Excel** with one of their real files. Check the guessed columns before importing.
+   - Once a starter pack is loaded, a column whose heading is another common name for one of the pack's fields
+     fills that field. The other names are each field's `headings` in its pack file. For example, "NEET Roll No."
+     fills the NEET pack's "Roll number".
+   - A second column for the same field becomes a field of its own, so it never overwrites the first. For example,
+     "Mother Name" after "Father Name".
+   - Any other new heading becomes a new field.
 2. **Custom fields**: for each new field decide what the AI may say about it:
    - *Never read out* for anything only used to check identity (customer ID, date of birth).
    - *Only after the caller is verified* for private details (amount due, appointment time).

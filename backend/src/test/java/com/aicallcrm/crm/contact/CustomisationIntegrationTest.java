@@ -209,6 +209,45 @@ class CustomisationIntegrationTest {
         mvc.perform(auth(get("/api/faq"), admin))
                 .andExpect(jsonPath("$[?(@.question == 'Can you guarantee a seat?')].active").value(Matchers.hasItem(false)));
         mvc.perform(get("/api/public/branding")).andExpect(jsonPath("$.industryPack").value("neet_counselling"));
+
+        // A lead list's own headings find the pack's fields, so the roll number fills the field the identity check
+        // uses, and the parent's name and the category stay away from the AI. A NEET PG rank never goes into the
+        // NEET UG rank field; a second parent column becomes a field of its own rather than overwrite the first.
+        String phone = phone();
+        MockMultipartFile sheet = new MockMultipartFile("file", "students.csv", "text/csv", ("Student Name,Mobile No,"
+                + "NEET Roll No.,Father's Name,Mother Name,Caste Category,NEET AIR,NEET PG Rank,Preferred Course,Round\n"
+                + "Priya Raman," + phone + ",NR4417,Raman K,Lakshmi R,OBC,15230,8100,MBBS,Round 2\n")
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        String preview = mvc.perform(multipart("/api/contacts/import/preview").file(sheet)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.suggested['Student Name']").value("name"))
+                .andExpect(jsonPath("$.suggested['Mobile No']").value("phone"))
+                .andExpect(jsonPath("$.suggested['NEET Roll No.']").value("field:roll_number"))
+                .andExpect(jsonPath("$.suggested[\"Father's Name\"]").value("field:parent_name"))
+                .andExpect(jsonPath("$.suggested['Mother Name']").value("new:TEXT"))
+                .andExpect(jsonPath("$.suggested['Caste Category']").value("field:category"))
+                .andExpect(jsonPath("$.suggested['NEET AIR']").value("field:neet_all_india_rank"))
+                .andExpect(jsonPath("$.suggested['NEET PG Rank']").value("new:NUMBER"))
+                .andExpect(jsonPath("$.suggested['Preferred Course']").value("field:course_wanted"))
+                .andExpect(jsonPath("$.suggested['Round']").value("field:counselling_round"))
+                .andReturn().getResponse().getContentAsString();
+        java.util.Map<String, String> guessed = JsonPath.read(preview, "$.suggested");
+        String mapping = guessed.entrySet().stream().map(e -> "\"" + e.getKey().replace("\"", "\\\"") + "\":\""
+                + e.getValue() + "\"").reduce((a, b) -> a + "," + b).orElse("");
+        MockMultipartFile options = new MockMultipartFile("options", "", "application/json",
+                ("{\"mapping\":{" + mapping + "},\"updateExisting\":false,\"aiCallConsent\":false,"
+                        + "\"recordingConsent\":false}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        mvc.perform(multipart("/api/contacts/import").file(sheet).file(options)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.created").value(1));
+        mvc.perform(auth(get("/api/contacts").param("q", phone), admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].fields.roll_number").value("NR4417"))
+                .andExpect(jsonPath("$.items[0].fields.parent_name").value("Raman K"))
+                .andExpect(jsonPath("$.items[0].fields.category").value("OBC"))
+                .andExpect(jsonPath("$.items[0].fields.neet_all_india_rank").value("15230"))
+                .andExpect(jsonPath("$.items[0].fields.neet_pg_rank").value("8100"))
+                .andExpect(jsonPath("$.items[0].fields.course_wanted").value("MBBS"));
     }
 
     // ------------------------------------------------------------------ helpers

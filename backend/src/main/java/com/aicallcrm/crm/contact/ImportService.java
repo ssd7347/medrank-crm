@@ -122,12 +122,14 @@ public class ImportService {
     private final List<ConsentRecorder> consentRecorders;
     private final List<CallStarter> callStarters;
     private final TagService tags;
+    private final List<FieldHeadings> fieldHeadings;
 
     public ImportService(ContactRepository contacts, ContactActivityRepository activities,
                          ImportBatchRepository batches, FieldService fields, AppUserRepository users,
                          AuditService audit, ObjectMapper mapper, List<ConsentRecorder> consentRecorders,
-                         List<CallStarter> callStarters, TagService tags) {
+                         List<CallStarter> callStarters, TagService tags, List<FieldHeadings> fieldHeadings) {
         this.tags = tags;
+        this.fieldHeadings = fieldHeadings;
         this.callStarters = callStarters;
         this.contacts = contacts;
         this.activities = activities;
@@ -147,12 +149,15 @@ public class ImportService {
         Sheetful s = read(file);
         Map<String, FieldDefinition> existing = new HashMap<>();
         fields.definitions().forEach(f -> existing.put(f.getFieldKey(), f));
+        Map<String, String> headings = new HashMap<>();
+        fieldHeadings.forEach(f -> headings.putAll(f.headings()));
         Map<String, String> suggested = new LinkedHashMap<>();
         Set<String> taken = new HashSet<>();
         for (int i = 0; i < s.headers().size(); i++) {
             String h = s.headers().get(i);
-            String guess = guess(h, column(s.rows(), i), existing);
-            if (STANDARD.contains(guess) && !taken.add(guess)) {
+            String guess = guess(h, column(s.rows(), i), existing, headings);
+            // One column per field: a second one ("Mother Name" after "Father Name") would overwrite the first.
+            if ((STANDARD.contains(guess) || guess.startsWith("field:")) && !taken.add(guess)) {
                 guess = "new:" + guessType(h, column(s.rows(), i));
             }
             suggested.put(h, guess);
@@ -163,10 +168,23 @@ public class ImportService {
 
     /** Best guess at what a column holds, from its heading and, for new fields, from its values. */
     public static String guess(String header, List<String> values, Map<String, FieldDefinition> existing) {
+        return guess(header, values, existing, Map.of());
+    }
+
+    /**
+     * The same, also knowing other names for existing fields ({@link FieldHeadings}): "NEET Roll No." is the
+     * "Roll number" field once the NEET pack has added it.
+     */
+    public static String guess(String header, List<String> values, Map<String, FieldDefinition> existing,
+                               Map<String, String> headings) {
         String h = header.toLowerCase(Locale.ROOT);
         String key = FieldService.keyOf(header);
         if (existing.containsKey(key)) {
             return "field:" + key;
+        }
+        String named = headings.get(key);
+        if (named != null && existing.containsKey(named)) {
+            return "field:" + named;
         }
         if (h.matches(".*(alt|alternate|second|other|secondary).*(phone|mobile|number|no).*")) {
             return "alt_phone";
