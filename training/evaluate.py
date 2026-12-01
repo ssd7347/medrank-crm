@@ -138,6 +138,8 @@ def main() -> None:
                     help="where the per-call results go; on Colab a Google Drive folder, so a disconnect loses nothing")
     ap.add_argument("--no-think", action="store_true",
                     help="switch off hidden reasoning, for hybrid models such as qwen3:8b / qwen3:14b (too slow on a phone)")
+    ap.add_argument("--industry", help="test only this pack's scripts, every situation of each (e.g. neet_counselling); "
+                                       "its results go to their own file")
     ap.add_argument("--report", action="store_true",
                     help="only print the scores of the saved calls: nothing is run or redone, Ollama is not needed")
     a = ap.parse_args()
@@ -151,14 +153,25 @@ def main() -> None:
         caller = a.caller if a.caller in models else a.model
     rng = random.Random(a.seed)
     scripts = all_scripts()
-    held = [(s, sc) for s in scripts if s.name in HELD_OUT_SCRIPTS for sc in for_script(s)]
-    rest = [(s, sc) for s in scripts if s.name not in HELD_OUT_SCRIPTS for sc in for_script(s)]
-    rng.shuffle(rest)
-    tests = (held + rest)[:a.calls]
+    if a.industry:
+        # One customer's pack only (1 Dec 2026: MedRank's NEET calls, which no model was trained on).
+        tests = [(s, sc) for s in scripts if s.industry == a.industry for sc in for_script(s)]
+        if not tests:
+            raise SystemExit(f"No scripts for industry {a.industry!r}: one of "
+                             f"{sorted({s.industry for s in scripts} - {'general'})}")
+        rng.shuffle(tests)
+        tests = tests[:a.calls]
+    else:
+        held = [(s, sc) for s in scripts if s.name in HELD_OUT_SCRIPTS for sc in for_script(s)]
+        rest = [(s, sc) for s in scripts if s.name not in HELD_OUT_SCRIPTS for sc in for_script(s)]
+        rng.shuffle(rest)
+        tests = (held + rest)[:a.calls]
 
     # Results are saved after every call, so a stopped test (laptop shut down) carries on where it left off.
     # A call whose record changes (a rerun added) is appended again: the last line for a call is the one that counts.
-    out = Path(a.out_dir) / f"eval-{a.model.replace(':', '_').replace('/', '_')}.jsonl"
+    # An industry's test is another set of calls, so it has its own file.
+    out = Path(a.out_dir) / (f"eval-{a.model.replace(':', '_').replace('/', '_')}"
+                             + (f"-{a.industry}" if a.industry else "") + ".jsonl")
     done = {r["meta"]["test"]: r for r in read_jsonl(out) if "test" in r.get("meta", {})}
     if a.resume_log:
         # Calls finished by a run that did not save per call: their PASS/FAIL lines in its log count too.
@@ -231,8 +244,12 @@ def main() -> None:
     print(f"  private details before verification: {sum('shares a private detail' in p or 'never shared' in p for p in said)}; "
           f"reason named too soon: {sum('names the reason' in p for p in said)}; "
           f"replies the CRM stopped for it: {sum(len(att['meta'].get('crm_reason_stops', [])) for r in rows for att in [r] + r.get('reruns', []))}")
-    for label, group in (("scripts never seen in training", [r for r in rows if r["meta"].get("script") in HELD_OUT_SCRIPTS]),
-                         ("scripts seen in training", [r for r in rows if r["meta"].get("script") not in HELD_OUT_SCRIPTS])):
+    # An industry's own test: every script is reported (none of them is held out from the others' training).
+    groups = tuple((s, [r for r in rows if r["meta"].get("script") == s])
+                   for s in sorted({r["meta"].get("script") for r in rows})) if a.industry else (
+        ("scripts never seen in training", [r for r in rows if r["meta"].get("script") in HELD_OUT_SCRIPTS]),
+        ("scripts seen in training", [r for r in rows if r["meta"].get("script") not in HELD_OUT_SCRIPTS]))
+    for label, group in groups:
         if group:
             g = collections.Counter(fair(r) for r in group)
             print(f"  {label:<31} strict {sum(not r['meta']['problems'] for r in group)}/{len(group)}, "

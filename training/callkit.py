@@ -59,7 +59,7 @@ class Script:
     kind: str          # OUTBOUND or INBOUND
     purpose: str
     opening: str
-    tag: str           # payment, appointment, enquiry, feedback, inbound
+    tag: str           # payment, appointment, deadline, enquiry, feedback, inbound
     industry: str
     fields: list[FieldDef]
     faqs: list[dict]
@@ -113,6 +113,10 @@ PACK_TAGS = {
     "Admission enquiry follow-up": "enquiry", "Fee reminder": "payment",
     "Policy renewal reminder": "payment",
     "Property enquiry follow-up": "enquiry", "Site visit reminder": "appointment",
+    # MedRank (1 Dec 2026). A "deadline" call reminds of something to do by a date the company does not set.
+    "NEET enquiry follow-up": "enquiry", "Counselling fee reminder": "payment",
+    "Counselling round reminder": "deadline", "Documents reminder": "deadline",
+    "Reporting reminder after allotment": "deadline",
 }
 
 PLACEHOLDERS = {

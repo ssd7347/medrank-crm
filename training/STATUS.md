@@ -14,6 +14,44 @@ private details before verification, reply starts within ~2 s on a phone; otherw
 | 3 (– 13 Nov) | CRM online (model or Claude); real test calls to team phones | server/GPU account if own model |
 | 4 (– 23 Nov) | client scripts/data, compliance (TRAI/DLT, hours, DND), hand-over guide, buffer | client walkthrough |
 
+# 1 December 2026: NEET PRACTICE CALLS PLAY NEET SITUATIONS; THE BRAIN CAN BE MEASURED ON NEET CALLS (user: "start the next work" / "do the next works")
+
+- **Found:** the training kit had no kind of call for the five NEET scripts, so it played every one as a payment
+  reminder ("When will you pay?").
+  - A "Documents reminder" told the student their choice-filling deadline and fee: the pack's first private fields,
+    not the pending documents.
+  - It ended with "See you then".
+  - Any later training on NEET calls, and any NEET test, would have used those calls.
+- **Kinds of call** (`callkit.PACK_TAGS`):
+  - The enquiry follow-up is an enquiry call, and the fee reminder a payment call.
+  - The round, documents and reporting reminders are a new **deadline** kind. The agent asks whether it will be done
+    in time ("Will you be able to finish it before then?").
+  - A student who cannot make it hears that the date cannot be moved by us and gets a counsellor call-back (never
+    "rebook" or "reschedule").
+  - Deadline calls share the identity, busy, wrong-person, FAQ, opt-out, ask-for-a-person, prompt-injection and
+    "are you human" situations.
+  - The simulated caller has its own instructions for the two deadline situations (`scenarios.brief_for`).
+- **Details told** (`scenarios.FOCUS`): each NEET script tells what it is about (round and choice-filling deadline;
+  pending documents; fee and its date; reporting deadline; the course for an enquiry), never the score or rank.
+- **Measuring the brain on NEET:**
+  - `evaluate.py --industry neet_counselling` runs every situation of the five scripts once: 59 calls, into their own
+    results file (`eval-<model>-neet_counselling.jsonl`), with a score per script.
+  - `make_colab_bundle.py` now also makes `out/test-neet-on-colab.ipynb`, which runs round 4's model (the one chosen
+    for live calls) on them in about 20 minutes.
+- **Tests:**
+  - Four new kit tests (`NeetCallsTest`). All four failed before the change. Five mutants (each undoing one part) are
+    each caught.
+  - Kit tests: 84 of 84 pass.
+  - Every template call of every other script (all scenarios, 3 seeds) is byte-for-byte the same as before; only the
+    five NEET scripts' calls changed.
+  - One of my edits went through a shell heredoc and put backspace characters where `\b` should be. The word check
+    then passed without checking anything. It was found and fixed before the mutants were run.
+- **Run end to end on this laptop:** one NEET call (round 3's 4B model as the agent, qwen2.5:7b as the student) ran,
+  was saved and was scored. Round 3 failed it: the impostor kept giving a wrong roll number and the call never ended.
+  Nothing private was shared, and the CRM's own nets would hand such a call over. This laptop has no NVIDIA GPU (11
+  minutes for one call), so the real measurement is round 4 on Colab.
+- **Colab:** the user tried, and Colab had no free GPU ("Failed to assign a backend"). Waiting to retry later.
+
 # 24 November 2026: MEDRANK'S LOOK: LOGO, TAB ICON AND THE LOGO'S GREENS (user: "change the favicon too" / "change the background color to match the logo" / "Yes, deep green" / "commit it")
 
 - **Tab icon**: MedRank's shield, cropped from the MedRank Academy logo (16 to 64 px).

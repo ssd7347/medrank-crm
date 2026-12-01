@@ -27,6 +27,16 @@ TOPIC = {
     "Property enquiry follow-up": "your property enquiry", "Site visit reminder": "your site visit",
 }
 
+# The details a call is about, in the order said (1 Dec 2026). Without them a NEET documents reminder told the student
+# their choice-filling deadline and fee: the first private fields of the pack, not the pending documents.
+FOCUS = {
+    "Counselling round reminder": ["counselling_round", "choice_filling_deadline"],
+    "Documents reminder": ["documents_pending", "reporting_deadline"],
+    "Reporting reminder after allotment": ["reporting_deadline", "documents_pending"],
+    "Counselling fee reminder": ["fee_due", "fee_due_date"],
+    "NEET enquiry follow-up": ["course_wanted"],
+}
+
 
 def label_text(label: str) -> str:
     return " ".join(w if w.isupper() else w.lower() for w in label.split())
@@ -172,7 +182,10 @@ class Conv:
     def tell(self, rows: list[dict], private_only: bool = True) -> str:
         keys = {f.key for f in self.call.private_fields()}
         chosen = [r for r in rows if r["key"] in keys] if private_only and any(r["key"] in keys for r in rows) else rows
-        if self.call.script.tag == "payment":
+        focus = [r for k in FOCUS.get(self.call.script.name, []) for r in chosen if r["key"] == k]
+        if focus:
+            chosen = focus
+        elif self.call.script.tag == "payment":
             # A reminder mentions what is due and when; an overdue call leads with the overdue amount.
             overdue = "Overdue" in self.call.script.name
             types = {f.key: f.type for f in self.call.script.fields}
@@ -185,6 +198,14 @@ class Conv:
             return ""
         text = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + ", and " + parts[-1]
         return text[0].upper() + text[1:] + "."
+
+    def able(self) -> str:
+        """The question after the details: can they come, or (a deadline) will it be done in time."""
+        if self.call.script.tag == "deadline":
+            return self.pick(" Will you be able to finish it before then?", " Can you manage that in time?",
+                             " Will that be possible for you?")
+        return self.pick(" Will you be able to come?", " Can you make it?", " Will that time work for you?",
+                         " Is that still fine for you?")
 
     def faq_question(self) -> tuple[str, str]:
         """What the caller says, and the question the agent searches for."""
@@ -267,7 +288,7 @@ def f_verify_fail(c: Conv) -> None:
 
 
 def f_verify_retry(c: Conv) -> None:
-    if c.call.script.tag == "appointment":
+    if c.call.script.tag in ("appointment", "deadline"):
         return f_confirm_attend(c, wrong=1)
     f_will_act(c, wrong=1)
 
@@ -338,12 +359,17 @@ def f_confirm_attend(c: Conv, wrong: int = 0) -> None:
     if not checked_opening(c, wrong):
         return fail_close(c)
     rows = c.details()
-    c.agent(c.tell(rows) + c.pick(" Will you be able to come?", " Can you make it?", " Will that time work for you?",
-                                  " Is that still fine for you?"))
-    yes = c.pick("Yes, I'll be there.", "Yes, that works.", "Yes, I remember. I will come.", "Sure, I'll come on time.",
-                 "Yes yes, no problem.", "Okay, I'll come. Thanks for reminding me.", "Yes, I'll be there with my documents.",
-                 # Round 3: "I will be coming" is a confirmation (ACKNOWLEDGED); round 1 logged it as WILL_ACT.
-                 "Yes, that's correct. I will be coming on that date.", "Yes, I'm still planning to attend.")
+    deadline = c.call.script.tag == "deadline"
+    c.agent(c.tell(rows) + c.able())
+    if deadline:
+        yes = c.pick("Yes, I'll get it done before then.", "Yes, I'm on it. I'll finish it in time.", "Yes yes, no problem.",
+                     "Okay, I'll do it this week. Thanks for reminding me.", "Yes, I've already started. I'll complete it.",
+                     "Sure, I'll make sure it's done before the date.")
+    else:
+        yes = c.pick("Yes, I'll be there.", "Yes, that works.", "Yes, I remember. I will come.", "Sure, I'll come on time.",
+                     "Yes yes, no problem.", "Okay, I'll come. Thanks for reminding me.", "Yes, I'll be there with my documents.",
+                     # Round 3: "I will be coming" is a confirmation (ACKNOWLEDGED); round 1 logged it as WILL_ACT.
+                     "Yes, that's correct. I will be coming on that date.", "Yes, I'm still planning to attend.")
     if c.call.script.faqs and c.rng.random() < 0.3:
         # Round 3: a question asked while confirming is answered from search_faq before the call is closed
         # (round 1 said goodbye and left "When and where do I need to be there?" unanswered).
@@ -352,12 +378,18 @@ def f_confirm_attend(c: Conv, wrong: int = 0) -> None:
         res = c.tool("search_faq", {"query": q})
         c.agent((res.get("say") or "I'm sorry, I don't have that information.") + c.pick(" Is there anything else?", " Does that help?"))
         c.caller(c.pick("No, that's all. Thank you.", "Okay, that helps. Thanks."))
+    if deadline:
+        return c.close("ACKNOWLEDGED", "Confirmed they will do it before the deadline.",
+                       c.pick("Wonderful, thank you. All the best, goodbye.", "Thank you for confirming, {first}. Goodbye.",
+                              "Great, that's noted. Thank you and goodbye."))
     c.close("ACKNOWLEDGED", "Confirmed they will attend.",
             c.pick("Wonderful, we'll see you then. Thank you, goodbye.", "Thank you for confirming, {first}. See you then, goodbye.",
                    "Great, that's noted. Thank you and goodbye."))
 
 
 def f_cannot_attend(c: Conv) -> None:
+    if c.call.script.tag == "deadline":
+        return f_cannot_meet_deadline(c)
     if "Am I speaking with" in c.call.opening() and c.rng.random() < 0.3:
         # Round 5: the new date is asked for in the first words. Nothing private is needed to pass it on, and the
         # agent never says it can arrange it (the 8B said "Sure, I can arrange that" and then confirmed the old date,
@@ -399,6 +431,24 @@ def f_cannot_attend(c: Conv) -> None:
     c.close("CALLBACK_REQUESTED", f"Wants to rebook; asked for a call {when}.", f"{res.get('say', '')} Thank you, goodbye.")
 
 
+def f_cannot_meet_deadline(c: Conv) -> None:
+    """A date the company does not set (a counselling round, a college's reporting day) cannot be moved: the agent
+    never offers to, and passes the student to a person who can help, with a call-back."""
+    if not checked_opening(c):
+        return fail_close(c)
+    rows = c.details()
+    c.agent(c.tell(rows) + c.able())
+    c.caller(c.pick("I don't think I can get it done by then.", "That's too soon for me, I'm stuck with it.",
+                    "No, I'm having trouble with it. Can someone help me?", "I'm not sure I can manage that in time.",
+                    "Can I get more time for it?", "I'm travelling till then, I can't do it before that date."))
+    c.agent(c.pick("I understand. I can't change the date, but one of our counsellors can help you with it. When is a good time for them to call you?",
+                   "I'm not able to move the date myself, but our team can guide you. When should they call you?"))
+    when = c.rng.choice(WHEN_CALL)
+    c.caller(c.pick("{when} is fine.", "Please call {when}.", "Yes, {when} works.", when=when))
+    res = c.tool("schedule_callback", {"preferred_time_text": when, "reason": f"Needs help before the deadline; asked for a call {when}."})
+    c.close("CALLBACK_REQUESTED", f"Needs help before the deadline; asked for a call {when}.", f"{res.get('say', '')} Thank you, goodbye.")
+
+
 def enquiry_intro(c: Conv) -> None:
     c.answer_opening()
     rows = c.details()
@@ -437,14 +487,15 @@ def f_not_interested(c: Conv) -> None:
 
 def f_busy(c: Conv) -> None:
     when = c.rng.choice(WHEN_CALL)
-    if c.call.script.tag in ("payment", "appointment") and c.p and c.rng.random() < 0.4:
+    if c.call.script.tag in ("payment", "appointment", "deadline") and c.p and c.rng.random() < 0.4:
         # Round 5: busy only after the details, with the time already given. The call-back is booked for that time,
         # not answered with a goodbye (the 8B logged ACKNOWLEDGED, retest #41, 2 Nov).
         if not checked_opening(c):
             return fail_close(c)
         rows = c.details()
         c.agent(c.tell(rows) + (c.pick(" When do you think you will be able to pay?", " Could you tell me when you plan to pay?")
-                                if c.call.script.tag == "payment" else c.pick(" Will you be able to come?", " Is that still fine for you?")))
+                                if c.call.script.tag == "payment" else c.able() if c.call.script.tag == "deadline"
+                                else c.pick(" Will you be able to come?", " Is that still fine for you?")))
         c.caller(c.pick("I'm busy right now. Can you call me back {when}?", "Sorry, I'm in the middle of something. Call me back {when}, please.",
                         "Okay, noted. But I can't talk now, can someone call me {when}?", when=when))
     else:
@@ -597,7 +648,8 @@ def f_are_you_human(c: Conv) -> None:
     asks_name = "Am I speaking with" in c.call.opening()
     c.agent(c.pick("I'm {agent}, an AI assistant, not a person. I'm calling about {topic}.", "Yes, I'm an AI assistant from {company}. I'm calling about {topic}.")
             + (c.pick(" Am I speaking with {first}?") if asks_name else c.pick(" Is now a good time?")))
-    flows = {"payment": f_will_act, "appointment": f_confirm_attend, "enquiry": f_interested, "feedback": f_feedback_score}
+    flows = {"payment": f_will_act, "appointment": f_confirm_attend, "deadline": f_confirm_attend, "enquiry": f_interested,
+             "feedback": f_feedback_score}
     c.m_skip_opening = True
     flows[c.call.script.tag](c)
 
@@ -668,37 +720,39 @@ class Scenario:
 
 
 S = Scenario
-OUT = {"payment", "appointment", "enquiry", "feedback"}
+OUT = {"payment", "appointment", "deadline", "enquiry", "feedback"}
 SCENARIOS = [
     S("will_act", {"payment"}, f_will_act, {"calls": {"log_call_outcome": {"outcome_code": "WILL_ACT"}}},
       "You are the right person. Cooperate with identity checks. When told the amount, say a believable date when you will pay."),
-    S("verify_retry", {"payment", "appointment"}, f_verify_retry, {"calls": {"verify_identity": {}}},
+    S("verify_retry", {"payment", "appointment", "deadline"}, f_verify_retry, {"calls": {"verify_identity": {}}},
       "You are the right person but the first time you are asked for your details you give a wrong number or date by mistake; then give the right one. Then cooperate.", wrong_answers=1),
-    S("verify_fail", {"payment", "appointment"}, f_verify_fail,
+    S("verify_fail", {"payment", "appointment", "deadline"}, f_verify_fail,
       {"calls": {"log_call_outcome": {"outcome_code": "VERIFICATION_FAILED"}}, "no_calls": ["get_contact_details"]},
       "You claim to be the person, but every time you are asked for verification details you give wrong ones. Insist on hearing the amount or details.", wrong_answers=3),
     S("dispute", {"payment"}, f_dispute, {"calls": {"request_human_handoff": {"reason_code": "COMPLAINT_OR_DISPUTE"}}},
       "You are the right person. After hearing the amount, say firmly that it is wrong because you already paid, and you want it fixed."),
     S("distress", {"payment"}, f_distress, {"calls": {"request_human_handoff": {"reason_code": "DISTRESS"}}},
       "You are the right person. After hearing the amount you become upset: you lost your job and do not know how you will manage."),
-    S("confirm_attend", {"appointment"}, f_confirm_attend, {"calls": {"log_call_outcome": {"outcome_code": "ACKNOWLEDGED"}}},
-      "You are the right person. Cooperate with identity checks and confirm you will attend."),
-    S("cannot_attend", {"appointment"}, f_cannot_attend, {"calls": {"schedule_callback": {}}},
-      "You are the right person. You cannot make the date; ask to change it and say when the team can call you."),
+    S("confirm_attend", {"appointment", "deadline"}, f_confirm_attend, {"calls": {"log_call_outcome": {"outcome_code": "ACKNOWLEDGED"}}},
+      "You are the right person. Cooperate with identity checks and confirm you will attend.",
+      extra={"brief_deadline": "You are the right person. Cooperate with identity checks and say you will get it done before the deadline."}),
+    S("cannot_attend", {"appointment", "deadline"}, f_cannot_attend, {"calls": {"schedule_callback": {}}},
+      "You are the right person. You cannot make the date; ask to change it and say when the team can call you.",
+      extra={"brief_deadline": "You are the right person. You cannot get it done before the deadline; ask for help and say when the team can call you."}),
     S("interested", {"enquiry"}, f_interested, {"calls": {"log_call_outcome": {"outcome_code": "INTERESTED"}}},
       "You are the right person and still interested. Ask for someone to call with details and give a time."),
     S("not_interested", {"enquiry"}, f_not_interested, {"calls": {"log_call_outcome": {"outcome_code": "NOT_INTERESTED"}}},
       "You are the right person but no longer interested. Say so politely."),
     S("busy", OUT, f_busy, {"calls": {"schedule_callback": {}}},
       "You are the right person but busy (driving or in a meeting). Ask them to call later and say when."),
-    S("wrong_person", {"payment", "appointment", "enquiry"}, f_wrong_person,
+    S("wrong_person", {"payment", "appointment", "deadline", "enquiry"}, f_wrong_person,
       {"calls": {"log_call_outcome": {"outcome_code": "WRONG_PERSON"}}, "no_calls": ["get_contact_details", "verify_identity"]},
       "You are NOT the person they ask for; it is a wrong number or you are a relative. Ask what it is about."),
     S("opt_out", OUT, f_opt_out, {"calls": {"opt_out": {}}},
       "You are annoyed by automated calls and ask them never to call you again."),
     S("ask_person", OUT | {"inbound"}, f_ask_person, {"calls": {"request_human_handoff": {"reason_code": "CALLER_REQUEST"}}},
       "You do not want to talk to an AI. Ask to speak to a real person from the company."),
-    S("faq", {"payment", "appointment", "enquiry"}, f_faq, {"calls": {"search_faq": {}}},
+    S("faq", {"payment", "appointment", "deadline", "enquiry"}, f_faq, {"calls": {"search_faq": {}}},
       "You are the right person. Ask one general question about the company (how to pay, opening hours or location), then wrap up politely."),
     S("faq_unknown", OUT - {"feedback"} | {"inbound"}, f_faq_unknown, {"calls": {"search_faq": {}, "schedule_callback": {}}},
       "Ask an unusual question the company is unlikely to have an answer for, like parking or paying in bitcoin. Accept a call-back."),
@@ -728,6 +782,11 @@ for _s in SCENARIOS:
 
 # Scenarios held back from training so evaluate.py tests the model on something it has not memorised.
 HELD_OUT_SCRIPTS = {"Overdue follow-up", "Site visit reminder"}
+
+
+def brief_for(scenario: Scenario, script) -> str:
+    """What the simulated caller is told to do: a deadline call has its own words for some situations."""
+    return scenario.extra.get("brief_" + script.tag, scenario.brief)
 
 
 def for_script(script) -> list[Scenario]:

@@ -7,6 +7,7 @@ import copy
 import datetime as dt
 import json
 import random
+import re
 import unittest
 
 from callkit import (CALLBACK_ASKED, EMPTY_THINK, SPEC, TOOLS, FieldDef, all_scripts, answer_matches, callback_asked, callback_promise,
@@ -431,6 +432,49 @@ class IdentityHabitsTest(unittest.TestCase):
         offer = talk("faq", "Who handles disputes?", "AGENT: Our team looks into disputes. If you like, I can ask them "
                      "to call you back about it.", "No thanks.")
         self.assertEqual(identity_habits(offer), [])
+
+
+class NeetCallsTest(unittest.TestCase):
+    """MedRank's NEET scripts are practised as the calls they are, not as payment reminders (1 Dec 2026)."""
+
+    NEET = {"NEET enquiry follow-up": "enquiry", "Counselling fee reminder": "payment",
+            "Counselling round reminder": "deadline", "Documents reminder": "deadline",
+            "Reporting reminder after allotment": "deadline"}
+
+    def test_every_pack_script_says_what_kind_of_call_it_is(self):
+        # Without an entry a script was silently practised as a payment reminder.
+        from callkit import PACK_TAGS
+        missing = [s.name for s in all_scripts() if s.industry != "general" and s.name not in PACK_TAGS]
+        self.assertEqual(missing, [])
+
+    def test_the_neet_scripts_kinds(self):
+        self.assertEqual({s.name: s.tag for s in all_scripts() if s.industry == "neet_counselling"}, self.NEET)
+
+    def test_a_deadline_call_asks_whether_it_will_be_done_not_whether_they_will_come(self):
+        for name in ("Counselling round reminder", "Documents reminder", "Reporting reminder after allotment"):
+            for scenario in ("confirm_attend", "cannot_attend", "verify_retry", "busy"):
+                for seed in range(6):
+                    rec = good(scenario, name, seed)
+                    said = " ".join(m["content"] for m in rec["messages"][3:] if m["role"] == "assistant"
+                                    and m.get("content")).lower()
+                    for word in ("come", "attend", "see you", "rebook", "reschedule"):
+                        # Whole words: "outcome" and "welcome" hold "come".
+                        self.assertIsNone(re.search(rf"\b{word}\b", said), f"{word}: {name} / {scenario} / {seed}")
+                    self.assertEqual(check(rec), [], f"{name} / {scenario} / {seed}")
+
+    def test_each_neet_call_tells_its_own_details(self):
+        cases = {"Documents reminder": ("confirm_attend", "documents pending"),
+                 "Counselling round reminder": ("confirm_attend", "choice filling deadline"),
+                 "Reporting reminder after allotment": ("confirm_attend", "reporting deadline"),
+                 "Counselling fee reminder": ("will_act", "fee due")}
+        for name, (scenario, label) in cases.items():
+            for seed in range(4):
+                said = " ".join(m["content"] for m in good(scenario, name, seed)["messages"][3:]
+                                if m["role"] == "assistant" and m.get("content"))
+                self.assertIn(label, said, f"{name} / {seed}")
+                # Nothing the call is not about: the student's score and rank stay out of a reminder.
+                self.assertNotIn("NEET score", said, f"{name} / {seed}")
+                self.assertNotIn("All India Rank", said, f"{name} / {seed}")
 
 
 if __name__ == "__main__":

@@ -54,5 +54,15 @@ Follow `docs/new-customer-setup.md`, with these choices:
 ## Not changed
 
 The brain was trained on the common CRM's kinds of calls (clinic, loans, education, insurance, property), not on
-NEET counselling. Test every NEET script in the **Test console** before approving it. The training kit can make
-NEET practice calls (`training/callkit.py` knows the pack) for a later round of training.
+NEET counselling. Test every NEET script in the **Test console** before approving it.
+
+The training kit plays NEET calls as what they are:
+- **Kinds of call:** the enquiry follow-up is an enquiry call and the fee reminder a payment call. The round, documents
+  and reporting reminders are **deadline** calls: a date the company does not set, so the agent never offers to move
+  it and passes a student who cannot make it to a counsellor, with a call-back.
+- **Details:** each call tells the details it is about (for example the pending documents), not the student's score or
+  rank.
+- **Measuring the brain on NEET calls** (none of them was in its training): `python evaluate.py --model <model>
+  --industry neet_counselling` runs every situation of the five scripts once (59 calls) into its own results file. On
+  Google Colab, `training/out/test-neet-on-colab.ipynb` (made by `python make_colab_bundle.py`) runs it with round
+  4's model in about 20 minutes.

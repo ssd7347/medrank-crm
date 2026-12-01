@@ -646,6 +646,42 @@ get_ipython().system(f'python make_modelfile.py "{{gguf}}" --base qwen3:4b-instr
     ]
 
 
+def notebook_neet() -> dict:
+    """1 Dec 2026: round 4's model (the one chosen for live calls) on MedRank's NEET calls, which no model was trained
+    on: every situation of the five NEET scripts once (59 calls). Nothing is trained."""
+    results = f"{KEEP8_R4}/results-neet"
+    log = f"{results}/eval-{NAME8_R4}-neet_counselling.log"
+    setup = notebook_retest()["cells"][1:7]
+    # The GPU check, Google Drive and loading round 4's model, as in the retest notebook.
+    assert [c["source"][0][:5] for c in setup if c["cell_type"] == "markdown"] == ["## 1.", "## 2.", "## 3."], setup
+    cells = [md(f"""
+# Round 4's model on MedRank's NEET calls
+
+Nothing is trained, so this needs only about **20 minutes** of GPU: 59 calls, every situation of the five NEET scripts
+(enquiry follow-up, counselling round, documents, fee, reporting), each with a simulated student. Every finished call
+is saved in Google Drive.
+
+1. **Runtime → Change runtime type → T4 GPU**, then **Save**.
+2. Upload the new **colab-kit.zip** in the Files panel on the left (folder icon). The old one will not work.
+3. Run the cells **in order, one at a time**. Keep this tab open; click in it now and then.
+
+**After a disconnect:** reconnect, upload colab-kit.zip again and run the cells from the top. Finished calls are not run again.
+""")] + setup + [
+        md("## 4. The NEET calls (about 20 minutes)\nThe spinner runs with nothing printed until the end. Send a screenshot of the score."),
+        code(f"""
+%cd {KIT}
+!mkdir -p {results}
+!python -u evaluate.py --model {NAME8_R4} --industry neet_counselling --show --out-dir {results} >> {log} 2>&1; tail -30 {log}
+"""),
+        md("## 5. Download the results\nRefresh the Files panel, right-click **neet-results.zip** → **Download**, and tell Claude."),
+        code(f"""
+!rm -f /content/neet-results.zip; zip -q -j /content/neet-results.zip {results}/* && ls -l /content/neet-results.zip
+"""),
+    ]
+    return {"cells": cells, "metadata": {"accelerator": "GPU", "kernelspec": {"name": "python3", "display_name": "Python 3"}},
+            "nbformat": 4, "nbformat_minor": 0}
+
+
 def main() -> None:
     OUT.mkdir(exist_ok=True)
     zpath = OUT / "colab-kit.zip"
@@ -661,7 +697,8 @@ def main() -> None:
                      ("retest-crm-fixes.ipynb", notebook_retest()),
                      ("train-8b-round5.ipynb", notebook_8b(KEEP8_R5, NAME8_R5, PER_R5, "Round 5 data (round 4's, plus "
                                                            "templates for the callers it did not listen to)", "~2 h 30 min",
-                                                           "4½ hours", baseline_r4_cells(), SEED_R5))):
+                                                           "4½ hours", baseline_r4_cells(), SEED_R5)),
+                     ("test-neet-on-colab.ipynb", notebook_neet())):
         (OUT / name).write_text(json.dumps(nb, indent=1, ensure_ascii=False), encoding="utf-8")
         print(f"Wrote {OUT / name}")
     print(f"Wrote {zpath} ({len(files)} files, {zpath.stat().st_size // 1024} KB)")
