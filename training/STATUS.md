@@ -36,6 +36,16 @@ private details before verification, reply starts within ~2 s on a phone; otherw
 - **Hand-entered contacts** (new `IdentityCheck`, shared with the import): a contact with a detail kept for after the
   check, but no "Ask to confirm" answer, gets `identityWarning` in the contact view. The contact page shows it as an
   amber note until the answer is filled in. It is not shown for "Do not call" contacts. The import uses the same rule.
+- **Seen in the browser** (user: "do the next works"), on the in-memory demo copy (8094, log showed
+  `jdbc:h2:mem:crmdemo`) with the demo website (3094):
+  - `demo/setup_demo.py` ran with the renamed field: pack loaded, 10 customers, campaign created.
+  - The Scripts page shows no identity warning: the old "loan" note is gone.
+  - A customer added by hand with only an EMI amount shows the amber note. It names "Account number or Date of birth".
+    After Edit and an account number, the note is gone.
+  - A seeded customer with an account number has no note.
+  - Only console errors: three 500s on the first load, from the website proxy before the CRM had started.
+  - Not seen in the browser: the import's notes, which the built-in browser cannot upload a file for. The integration
+    tests cover them.
 - **Tests:**
   - `CustomisationIntegrationTest.starterPacksOnlyAddAndCanBeLoadedTwice` now covers:
     - `account_number`;
