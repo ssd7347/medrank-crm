@@ -36,8 +36,9 @@ own speech engine and brain). Five things are added:
       UG fields.
     - Bare "AIR", "Rank", "Score" or "Marks" are left out too, because they could be from a PG list. Map those
       by hand in the import preview when the list is a UG one.
-    - When two columns fit one field ("Father's Name" and "Mother Name"), the second becomes its own field. Set
-      it to "Never" in Custom fields.
+    - When two columns fit one field ("Father's Name" and "Mother Name"), the second becomes its own field.
+    - A new column that looks private never reaches the AI: an Aadhaar number, a parent's name or phone, date of
+      birth, family income, disability. It starts as "Never read out", and the import says so.
   - **Knowledge-base answers** (switched off until filled in): what MedRank does, the counselling fee, "Can you
     guarantee a seat?" (no), the next counselling round, the documents needed, and how to book a counsellor.
 - **The reason guard knows NEET calls.** Before the identity check, the agent may not say NEET, counselling,

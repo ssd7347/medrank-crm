@@ -14,6 +14,29 @@ private details before verification, reply starts within ~2 s on a phone; otherw
 | 3 (– 13 Nov) | CRM online (model or Claude); real test calls to team phones | server/GPU account if own model |
 | 4 (– 23 Nov) | client scripts/data, compliance (TRAI/DLT, hours, DND), hand-over guide, buffer | client walkthrough |
 
+# 1 December 2026: NEW COLUMNS THAT LOOK PRIVATE NEVER REACH THE AI (user: "stop the server and do the next work")
+
+- **Servers stopped** (backend 8082, frontend 3001), as asked.
+- **Found:** a field made by an import started as "only after verification". A MedRank sheet with "Aadhaar No",
+  "Mother Name", "Date of Birth" or "Family Income" would give those to the AI once the student proved who they
+  were. An Aadhaar number must never be read out.
+- **Change** (`ImportService.looksPrivate`): a new column whose heading names any of these starts as "Never read
+  out" (`AgentAccess.NONE`):
+  - identity documents (Aadhaar, UID, PAN, passport, voter ID, driving licence);
+  - bank, card, UPI, IFSC or CVV details, passwords and OTPs;
+  - date of birth, income or salary;
+  - caste, religion or disability (PwD, PwBD);
+  - a father's, mother's, guardian's, parent's, spouse's, husband's or wife's details.
+
+  The import's amber note names those fields. Fields that already exist are never changed.
+- **Tests:**
+  - `VoiceRulesTest`: 29 headings that must be kept back, and 14 that must not ("Company" is not PAN, "Transparent
+    Pricing" is not a parent, "Wifi Plan" is not a wife).
+  - `CustomisationIntegrationTest`'s NEET import: "Aadhaar No" and "Mother Name" become NONE, "NEET PG Rank" stays
+    AFTER_VERIFY, and the note names the first two.
+  - Five deliberate breakages each failed the tests, with the file restored (scratchpad `mutate_private.py`).
+    Backend 177/177.
+
 # 1 December 2026: THE IMPORT SAYS WHO CAN BE CHECKED ONLY BY NAME (user: "Yes, add the warning")
 
 - **Why:** a person with a private detail must prove who they are. If their "Ask to confirm" answer (MedRank: the

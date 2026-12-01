@@ -216,12 +216,14 @@ class CustomisationIntegrationTest {
         String phone = phone();
         // Row 3 has a private detail but no roll number: the import says so. Row 4 has nothing private to protect.
         // Row 5's only detail is in a field this import makes, which starts as private: it counts too.
+        // A new column that looks private (an Aadhaar number, a family member's name) is never sent to the AI.
         MockMultipartFile sheet = new MockMultipartFile("file", "students.csv", "text/csv", ("Student Name,Mobile No,"
-                + "NEET Roll No.,Father's Name,Mother Name,Caste Category,NEET AIR,NEET PG Rank,Preferred Course,Round\n"
-                + "Priya Raman," + phone + ",NR4417,Raman K,Lakshmi R,OBC,15230,8100,MBBS,Round 2\n"
-                + "Arun Das," + phone() + ",,,,GEN,22010,,BDS,\n"
-                + "Meera Iyer," + phone() + ",,,,OBC,,,,\n"
-                + "Kiran Rao," + phone() + ",,,,,,9050,,\n")
+                + "NEET Roll No.,Father's Name,Mother Name,Caste Category,NEET AIR,NEET PG Rank,Preferred Course,Round,"
+                + "Aadhaar No\n"
+                + "Priya Raman," + phone + ",NR4417,Raman K,Lakshmi R,OBC,15230,8100,MBBS,Round 2,456789012345\n"
+                + "Arun Das," + phone() + ",,,,GEN,22010,,BDS,,\n"
+                + "Meera Iyer," + phone() + ",,,,OBC,,,,,\n"
+                + "Kiran Rao," + phone() + ",,,,,,9050,,,\n")
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8));
         String preview = mvc.perform(multipart("/api/contacts/import/preview").file(sheet)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))
@@ -236,6 +238,7 @@ class CustomisationIntegrationTest {
                 .andExpect(jsonPath("$.suggested['NEET PG Rank']").value("new:NUMBER"))
                 .andExpect(jsonPath("$.suggested['Preferred Course']").value("field:course_wanted"))
                 .andExpect(jsonPath("$.suggested['Round']").value("field:counselling_round"))
+                .andExpect(jsonPath("$.suggested['Aadhaar No']").value("new:TEXT"))
                 .andReturn().getResponse().getContentAsString();
         java.util.Map<String, String> guessed = JsonPath.read(preview, "$.suggested");
         String mapping = guessed.entrySet().stream().map(e -> "\"" + e.getKey().replace("\"", "\\\"") + "\":\""
@@ -247,10 +250,16 @@ class CustomisationIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.created").value(4))
                 // Other tests' "Ask to confirm" fields may be named too ("no Policy Number or Roll number").
-                .andExpect(jsonPath("$.warnings").value(Matchers.contains(Matchers.allOf(
+                .andExpect(jsonPath("$.warnings").value(Matchers.containsInAnyOrder(Matchers.allOf(
                         Matchers.startsWith("2 people in this file have no "), Matchers.containsString("Roll number"),
                         Matchers.endsWith(", so the AI agent can check who they are only by their full name (rows 3, 5)."
-                                + " Fill it in before they are called.")))));
+                                + " Fill it in before they are called.")),
+                        Matchers.equalTo("New fields kept away from the AI agent, because they look private: Mother Name,"
+                                + " Aadhaar No. Change that in Custom fields only if the agent truly needs one."))));
+        mvc.perform(auth(get("/api/fields"), admin))
+                .andExpect(jsonPath("$[?(@.key == 'aadhaar_no')].agentAccess").value(Matchers.contains("NONE")))
+                .andExpect(jsonPath("$[?(@.key == 'mother_name')].agentAccess").value(Matchers.contains("NONE")))
+                .andExpect(jsonPath("$[?(@.key == 'neet_pg_rank')].agentAccess").value(Matchers.contains("AFTER_VERIFY")));
         mvc.perform(auth(get("/api/contacts").param("q", phone), admin)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].fields.roll_number").value("NR4417"))
                 .andExpect(jsonPath("$.items[0].fields.parent_name").value("Raman K"))

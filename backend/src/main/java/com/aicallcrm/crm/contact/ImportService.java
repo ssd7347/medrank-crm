@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
@@ -279,6 +280,7 @@ public class ImportService {
         Map<Integer, String> standard = new HashMap<>();
         Map<Integer, FieldDefinition> custom = new HashMap<>();
         List<String> newFields = new ArrayList<>();
+        List<String> keptPrivate = new ArrayList<>();
         Map<String, FieldDefinition> byKey = new HashMap<>();
         fields.definitions().forEach(f -> byKey.put(f.getFieldKey(), f));
         for (int i = 0; i < s.headers().size(); i++) {
@@ -307,6 +309,11 @@ public class ImportService {
                 custom.put(i, f);
                 if (!existed) {
                     newFields.add(f.getLabel());
+                    // A new field starts as "only after verification"; one that looks private is never sent instead.
+                    if (looksPrivate(f.getLabel())) {
+                        f.setAgentAccess(FieldDefinition.AgentAccess.NONE);
+                        keptPrivate.add(f.getLabel());
+                    }
                 }
             } else if (!"ignore".equals(target)) {
                 throw ApiException.badRequest("Unknown choice for column \"" + s.headers().get(i) + "\"");
@@ -449,7 +456,26 @@ public class ImportService {
         if (weak != null) {
             warnings.add(weak);
         }
+        if (!keptPrivate.isEmpty()) {
+            warnings.add("New fields kept away from the AI agent, because they look private: " + String.join(", ", keptPrivate)
+                    + ". Change that in Custom fields only if the agent truly needs one.");
+        }
         return new Result(batch.getId(), s.rows().size(), created, updated, skipped, problems, newFields, calls, warnings);
+    }
+
+    /**
+     * Headings of details the AI agent never needs on a call and must never read out: identity documents (an Aadhaar
+     * number must not be shared), bank and card details, passwords, date of birth, income, caste, religion, disability,
+     * and family members' details (a parent's or spouse's name is not the caller's to hear).
+     */
+    private static final Pattern PRIVATE_HEADING = Pattern.compile("aadhaa?r|\\buid\\b|\\bpan\\b|passport|\\bvoter|"
+            + "driving licen[cs]e|date of birth|birth ?date|\\bdob\\b|income|salary|\\bbank|\\bifsc|\\bupi\\b|"
+            + "card (no|number)|credit card|debit card|\\bcvv\\b|password|passcode|\\botp\\b|caste|religio|disab|"
+            + "\\bpw(b)?d\\b|\\b(father|mother|guardian|parents?|spouse|husband|wife)\\b");
+
+    /** Whether a new column's heading names a detail the AI agent is never given ({@link #PRIVATE_HEADING}). */
+    public static boolean looksPrivate(String heading) {
+        return heading != null && PRIVATE_HEADING.matcher(heading.toLowerCase(Locale.ROOT)).find();
     }
 
     private static boolean filled(Map<String, String> values, FieldDefinition f) {

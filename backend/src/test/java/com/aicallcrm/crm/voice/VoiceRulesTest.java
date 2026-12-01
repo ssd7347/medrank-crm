@@ -230,6 +230,21 @@ class VoiceRulesTest {
     }
 
     @Test
+    void newColumnsThatLookPrivateAreKeptFromTheAi() {
+        for (String h : List.of("Aadhaar No", "Aadhar Number", "UID", "PAN", "PAN Card No", "Passport Number",
+                "Voter ID", "Driving Licence", "Mother Name", "Father's Occupation", "Guardian Phone", "Parents Name",
+                "Spouse Name", "Date of Birth", "DOB", "Birth Date", "Annual Income", "Monthly Salary", "Bank Account No",
+                "IFSC", "UPI ID", "Card Number", "CVV", "Password", "OTP", "Caste", "Religion", "Disability", "PwBD")) {
+            assertThat(ImportService.looksPrivate(h)).as(h).isTrue();
+        }
+        for (String h : List.of("Company", "Amount Due", "Due Date", "Plan", "Visits", "NEET PG Rank", "Preferred Course",
+                "Customer ID", "Pin Code", "Course Fee", "Expansion Plan", "Japan Office", "Transparent Pricing",
+                "Wifi Plan")) {
+            assertThat(ImportService.looksPrivate(h)).as(h).isFalse();
+        }
+    }
+
+    @Test
     void starterPackHeadingsTakeNoStandardColumnAndNoNeetPgData() throws Exception {
         tools.jackson.databind.ObjectMapper json = new tools.jackson.databind.ObjectMapper();
         java.nio.file.Path dir = java.nio.file.Path.of(getClass().getResource("/packs").toURI());
