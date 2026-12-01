@@ -14,6 +14,30 @@ private details before verification, reply starts within ~2 s on a phone; otherw
 | 3 (– 13 Nov) | CRM online (model or Claude); real test calls to team phones | server/GPU account if own model |
 | 4 (– 23 Nov) | client scripts/data, compliance (TRAI/DLT, hours, DND), hand-over guide, buffer | client walkthrough |
 
+# 1 December 2026: THE IMPORT SAYS WHO CAN BE CHECKED ONLY BY NAME (user: "Yes, add the warning")
+
+- **Why:** a person with a private detail must prove who they are. If their "Ask to confirm" answer (MedRank: the
+  roll number) is empty, the AI agent asks only for the full name. Until now, nothing told whoever imported the list.
+- **Change:** the import result gains `warnings`, shown as an amber note on the Import page.
+  - Example: "2 people in this file have no Roll number, so the AI agent can check who they are only by their full
+    name (rows 3, 5). Fill it in before they are called."
+  - At most five rows are listed, then "and N more".
+  - Counted: saved rows with a value in an active "only after verification" field and no value in any active "Ask to
+    confirm" field.
+  - Fields the import itself made count as private, since they start that way. People with nothing private are left
+    out.
+  - Nothing is said when no "Ask to confirm" field exists.
+- **Tests:**
+  - `CustomisationIntegrationTest`'s NEET import:
+    - A row with a UG rank and no roll number is counted.
+    - A row with only the caste category (never sent to the AI) is not.
+    - A row whose only detail is in a field the import made ("NEET PG Rank") is counted.
+  - `VoiceRulesTest`: the wording, in singular and plural, with the "and 1 more".
+  - Five deliberate breakages each failed the tests, with the file restored (scratchpad `mutate_nameonly.py`).
+    Backend 176/176. Frontend type-check and lint are clean.
+  - The page was not opened in the browser: that needs a real import, and test data never goes into the dev
+    database.
+
 # 1 December 2026: A MEDRANK LEAD LIST'S OWN HEADINGS FILL THE NEET FIELDS (user: "do the next works")
 
 - **Found:** the import linked a column to a custom field only when the heading spelled the field's name exactly. A

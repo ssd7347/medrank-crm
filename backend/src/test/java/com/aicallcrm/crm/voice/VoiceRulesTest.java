@@ -218,6 +218,18 @@ class VoiceRulesTest {
     }
 
     @Test
+    void theImportSaysWhoCanBeCheckedOnlyByName() {
+        assertThat(ImportService.nameOnlyWarning(List.of(3), List.of("Roll number"))).isEqualTo("1 person in this file"
+                + " has no Roll number, so the AI agent can check who they are only by their full name (row 3). Fill it"
+                + " in before they are called.");
+        assertThat(ImportService.nameOnlyWarning(List.of(3, 4, 5, 6, 7, 9), List.of("Customer ID", "Date of birth")))
+                .isEqualTo("6 people in this file have no Customer ID or Date of birth, so the AI agent can check who"
+                        + " they are only by their full name (rows 3, 4, 5, 6, 7 and 1 more). Fill it in before they"
+                        + " are called.");
+        assertThat(ImportService.nameOnlyWarning(List.of(), List.of("Roll number"))).isNull();
+    }
+
+    @Test
     void starterPackHeadingsTakeNoStandardColumnAndNoNeetPgData() throws Exception {
         tools.jackson.databind.ObjectMapper json = new tools.jackson.databind.ObjectMapper();
         java.nio.file.Path dir = java.nio.file.Path.of(getClass().getResource("/packs").toURI());

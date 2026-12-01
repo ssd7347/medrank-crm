@@ -214,9 +214,14 @@ class CustomisationIntegrationTest {
         // uses, and the parent's name and the category stay away from the AI. A NEET PG rank never goes into the
         // NEET UG rank field; a second parent column becomes a field of its own rather than overwrite the first.
         String phone = phone();
+        // Row 3 has a private detail but no roll number: the import says so. Row 4 has nothing private to protect.
+        // Row 5's only detail is in a field this import makes, which starts as private: it counts too.
         MockMultipartFile sheet = new MockMultipartFile("file", "students.csv", "text/csv", ("Student Name,Mobile No,"
                 + "NEET Roll No.,Father's Name,Mother Name,Caste Category,NEET AIR,NEET PG Rank,Preferred Course,Round\n"
-                + "Priya Raman," + phone + ",NR4417,Raman K,Lakshmi R,OBC,15230,8100,MBBS,Round 2\n")
+                + "Priya Raman," + phone + ",NR4417,Raman K,Lakshmi R,OBC,15230,8100,MBBS,Round 2\n"
+                + "Arun Das," + phone() + ",,,,GEN,22010,,BDS,\n"
+                + "Meera Iyer," + phone() + ",,,,OBC,,,,\n"
+                + "Kiran Rao," + phone() + ",,,,,,9050,,\n")
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8));
         String preview = mvc.perform(multipart("/api/contacts/import/preview").file(sheet)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))
@@ -240,7 +245,12 @@ class CustomisationIntegrationTest {
                         + "\"recordingConsent\":false}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
         mvc.perform(multipart("/api/contacts/import").file(sheet).file(options)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + admin))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.created").value(1));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.created").value(4))
+                // Other tests' "Ask to confirm" fields may be named too ("no Policy Number or Roll number").
+                .andExpect(jsonPath("$.warnings").value(Matchers.contains(Matchers.allOf(
+                        Matchers.startsWith("2 people in this file have no "), Matchers.containsString("Roll number"),
+                        Matchers.endsWith(", so the AI agent can check who they are only by their full name (rows 3, 5)."
+                                + " Fill it in before they are called.")))));
         mvc.perform(auth(get("/api/contacts").param("q", phone), admin)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].fields.roll_number").value("NR4417"))
                 .andExpect(jsonPath("$.items[0].fields.parent_name").value("Raman K"))

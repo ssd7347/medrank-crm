@@ -25,7 +25,9 @@ own speech engine and brain). Five things are added:
     - "Roll No", "NEET Roll No" or "NEET UG Roll Number" fill the Roll number, which the identity check asks for.
       If a student's roll number is empty, the check asks only for their full name (`VoiceTools`: only questions
       with an answer on file are asked). Before this, a list whose roll numbers went into a field of their own
-      left everyone with that weaker check.
+      left everyone with that weaker check. After an import, an amber note says how many students have a private
+      detail but no roll number, and lists their rows: "2 people in this file have no Roll number, so the AI agent
+      can check who they are only by their full name (rows 3, 5)."
     - "Father's Name", "Mother Name" or "Guardian Name" fill Parent name. "Caste" or "Caste Category" fill
       Category. "Domicile" or "State" fill Domicile state. These three are never sent to the AI.
     - "NEET AIR", "NEET Rank", "NEET Marks", "Preferred Course", "Round", "Reporting Date", "Fee" and others fill

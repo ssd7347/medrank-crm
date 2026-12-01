@@ -135,6 +135,11 @@ export default function ImportPage() {
             <Count label="Updated" value={result.updated} />
             <Count label="Skipped" value={result.skipped} tone={result.skipped ? "amber" : undefined} />
           </div>
+          {result.warnings?.map((w, i) => (
+            <div key={i} className="mt-4">
+              <Alert tone="amber">{w}</Alert>
+            </div>
+          ))}
           {result.calls && <CallsSummary calls={result.calls} />}
           {result.newFields.length > 0 && (
             <p className="mt-4 text-sm">

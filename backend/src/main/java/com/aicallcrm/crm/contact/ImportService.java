@@ -70,9 +70,12 @@ public class ImportService {
                           String callScriptName) {
     }
 
-    /** {@code calls} is null unless AI calls were asked for. */
+    /**
+     * {@code calls} is null unless AI calls were asked for. {@code warnings}: about the whole file, such as people the
+     * AI agent can check only by their name ({@link #nameOnlyWarning}).
+     */
     public record Result(Long batchId, int totalRows, int created, int updated, int skipped, List<String> problems,
-                         List<String> newFields, CallsStarted calls) {
+                         List<String> newFields, CallsStarted calls, List<String> warnings) {
     }
 
     /**
@@ -315,6 +318,14 @@ public class ImportService {
         List<String> problems = new ArrayList<>();
         int created = 0, updated = 0, skipped = 0;
         Set<String> seen = new HashSet<>();
+        // A person with a private detail must prove who they are; with no "Ask to confirm" answer on file, the AI agent
+        // can check only their full name (VoiceTools asks only questions with an answer on file). Fields this import
+        // made count: they start as private.
+        List<FieldDefinition> confirmWith = byKey.values().stream().filter(f -> f.isActive() && f.isVerifyWith())
+                .sorted(java.util.Comparator.comparingInt(FieldDefinition::getSortOrder)).toList();
+        List<FieldDefinition> privateFields = byKey.values().stream()
+                .filter(f -> f.isActive() && f.getAgentAccess() == FieldDefinition.AgentAccess.AFTER_VERIFY).toList();
+        List<Integer> nameOnly = new ArrayList<>();
         for (int r = 0; r < s.rows().size(); r++) {
             List<String> row = s.rows().get(r);
             int line = r + 2; // the heading is line 1, as the customer sees it in Excel
@@ -399,6 +410,10 @@ public class ImportService {
             Map<String, String> merged = existing == null ? new LinkedHashMap<>() : fields.read(c);
             merged.putAll(values);
             c.setFields(merged.isEmpty() ? null : mapper.writeValueAsString(merged));
+            if (!confirmWith.isEmpty() && privateFields.stream().anyMatch(f -> filled(merged, f))
+                    && confirmWith.stream().noneMatch(f -> filled(merged, f))) {
+                nameOnly.add(line);
+            }
             c.setImportBatchId(batch.getId());
             if (existing == null) {
                 c.setCreatedBy(me.id());
@@ -429,7 +444,34 @@ public class ImportService {
         CallsStarted calls = callScript == null ? null
                 : created + updated == 0 ? new CallsStarted(null, null, 0, 0, 0, 0)
                 : callStarters.get(0).start(batch.getId(), nz(file.getOriginalFilename()), callScript);
-        return new Result(batch.getId(), s.rows().size(), created, updated, skipped, problems, newFields, calls);
+        List<String> warnings = new ArrayList<>();
+        String weak = nameOnlyWarning(nameOnly, confirmWith.stream().map(FieldDefinition::getLabel).toList());
+        if (weak != null) {
+            warnings.add(weak);
+        }
+        return new Result(batch.getId(), s.rows().size(), created, updated, skipped, problems, newFields, calls, warnings);
+    }
+
+    private static boolean filled(Map<String, String> values, FieldDefinition f) {
+        String v = values.get(f.getFieldKey());
+        return v != null && !v.isBlank();
+    }
+
+    /**
+     * "2 people in this file have no Roll number, so the AI agent can check who they are only by their full name (rows
+     * 3, 9). Fill it in before they are called." Null when there is nobody to warn about.
+     */
+    public static String nameOnlyWarning(List<Integer> rows, List<String> confirmLabels) {
+        if (rows.isEmpty()) {
+            return null;
+        }
+        int n = rows.size();
+        List<String> shown = rows.stream().limit(5).map(String::valueOf).toList();
+        String where = (n == 1 ? "row " : "rows ") + (n > 5 ? String.join(", ", shown) + " and " + (n - 5) + " more"
+                : String.join(", ", shown));
+        return n + (n == 1 ? " person in this file has" : " people in this file have") + " no "
+                + String.join(" or ", confirmLabels) + ", so the AI agent can check who they are only by their full name ("
+                + where + "). Fill it in before they are called.";
     }
 
     @Transactional(readOnly = true)

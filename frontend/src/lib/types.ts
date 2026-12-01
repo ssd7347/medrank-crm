@@ -174,6 +174,8 @@ export type ImportResult = {
   newFields: string[];
   /** Set when the AI agent was asked to call everyone in the file. */
   calls: CallsStarted | null;
+  /** About the whole file, e.g. people the AI agent can check only by their full name. */
+  warnings: string[];
 };
 
 /** callingNow: can be called at once; waiting: later (e.g. outside calling hours); notAllowed: never (no consent...). */
