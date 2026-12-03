@@ -215,6 +215,17 @@ and kept as one audio file on the CRM server. The admin can listen on the call's
 if the admin ticks "Can listen to call recordings" for them on **Staff users**, and then only for calls they can see.
 Every listen is in the audit log. Test-console calls are never recorded.
 
+**Security updates, once a month and before going live**: the CRM is built on other people's libraries, and their
+flaws are found and fixed every month. The check of 4 December 2026 found serious ones in the web server (Tomcat),
+the website (Next.js) and the speech engine's certificate list, and moved all three to fixed versions.
+- Website: `cd frontend`, then `npm audit`. Fix with `npm install --save-exact next@<fixed version>` (and the same
+  version of `eslint-config-next`), never `npm audit fix --force`.
+- CRM server: move `spring-boot-starter-parent` in `backend/pom.xml` to the newest patch of the same line (4.1.x).
+  Its notes say which web-server and JSON versions it brings.
+- Speech engine: `pip install -r voice-engine/requirements.txt --upgrade` takes the newest versions the file allows.
+- Then run all the tests (README, "Tests") before restarting anything. Prefer a release that has been out for two
+  weeks: a brand-new one has had the least checking.
+
 ## 8. When something goes wrong
 
 | What you see | What to do |

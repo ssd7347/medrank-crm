@@ -14,6 +14,40 @@ private details before verification, reply starts within ~2 s on a phone; otherw
 | 3 (– 13 Nov) | CRM online (model or Claude); real test calls to team phones | server/GPU account if own model |
 | 4 (– 23 Nov) | client scripts/data, compliance (TRAI/DLT, hours, DND), hand-over guide, buffer | client walkthrough |
 
+# 4 December 2026: SECURITY UPDATES FOR THE WEBSITE, THE CRM SERVER AND THE SPEECH ENGINE (user: "complete the remaining works from ur side till 7 am")
+
+Every open item in this log was already done; what is left needs the client. So every library was checked against
+the published advisories before go-live: `npm audit` for the website, and GitHub's advisory database (`gh api
+graphql`, package names only) for the backend's 175 runtime libraries and the engine's 38 packages. osv.dev does not
+answer from this network.
+
+**Found and fixed** (each new version has been out at least two weeks; 2-day-old releases were skipped):
+- **Website: Next.js 16.3.7 had a critical advisory** (unauthenticated code execution in image optimisation, among
+  others; vulnerable up to 16.4.4). Now `next` and `eslint-config-next` 16.4.6, pinned exactly. `source-map-js`
+  (high) fixed by `npm audit fix`. `npm audit`: 0 vulnerabilities.
+- **CRM server: Tomcat 11.0.24 had 4 critical advisories** (authentication bypasses, fixed in 11.0.25). Jackson 2.21.5
+  and 3.1.5 had high ones (denial of service). Spring Boot 4.1.1 to **4.1.3** (19 Nov) brings Tomcat 11.0.27,
+  Jackson 2.21.8 and 3.1.8, Hibernate 7.4.15 and the PostgreSQL driver 42.7.14. 0 known advisories after.
+- **Speech engine: certifi trusted a certificate authority whose keys were compromised** (critical). starlette 0.46.2
+  had several, including one about the Host header and the request path. The gateway is not open to that one: it
+  routes on the path and never checks `request.url.path`. filelock had lock-file races.
+  - FastAPI 0.115 to **0.165**, which needs starlette 1.6 or later (now 1.10.0).
+  - certifi 2026.11.20 and filelock 4.2.12.
+  - `requirements.txt` now has floors for both, so an existing install moves too.
+  - 0 known advisories after.
+
+**Checked:**
+- Website: tsc and eslint clean, and `next build` passes.
+- Demo copy (in-memory, 8094/3094), every main page opened: dashboard, customers, a customer, import, campaigns and
+  a campaign, test console, setup, custom fields, settings, audit log.
+- A tag added and still shown after a reload.
+- Console: only the 401 before sign-in, and an error from the browser tool's own injected script.
+- Backend 178/178 on H2, and 178/178 on a new, empty PostgreSQL 17 database (`ai_call_crm_test`, dropped after;
+  the log had PostgreSQL lines only).
+- The demo server started on Tomcat 11.0.27 and `setup_demo.py` filled it.
+- Speech engine: 134/134 tests.
+- **Docs**: `handover-guide.md` section 7 now says how to repeat this check monthly and before going live.
+
 # 1 December 2026: COMMON CRM GETS TODAY'S FIXES; FINANCE AND INSURANCE IDENTITY QUESTIONS; HAND-ENTERED CONTACTS WARNED (user: "Copy fixes to common CRM" / "start the works which all are pending from your side")
 
 - **Common CRM** (`ssd7347/ai-call-crm`): today's general fixes are copied there:

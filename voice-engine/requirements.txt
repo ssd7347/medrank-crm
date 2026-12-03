@@ -1,4 +1,4 @@
-﻿fastapi==0.115.*
+﻿fastapi==0.165.*
 uvicorn==0.32.*
 faster-whisper==1.1.*
 piper-tts==1.3.*
@@ -6,3 +6,7 @@ requests==2.*
 av==13.1.*
 websockets==13.*
 httpx==0.28.*
+# Not used directly; raised past known advisories (4 Dec 2026): certifi trusted a CA whose keys were
+# compromised; filelock had lock-file races. fastapi 0.165 already needs a starlette with its fixes.
+certifi>=2026.10.18
+filelock>=4.2.1
