@@ -44,7 +44,12 @@ RULES: dict[str, re.Pattern] = {
     "ask_person": re.compile(r"real person|human|someone|somebody|a person|representative|agent|manager|staff|"
                              r"executive|speak (to|with)|talk (to|with)"),
     "faq": re.compile(r"pay|payment|hours|open|timing|time|location|address|where|branch|office|how (do|can|should) i|"
-                      r"what (are|is) your"),
+                      r"what (are|is) your|"
+                      # Every pack's own questions count too (4 Dec 2026): "Is it RERA approved?", "What courses do you offer?"
+                      r"bring|emergency|courses?|batch|dispute|renewal|sizes|rera|home loans?|"
+                      # MedRank's NEET questions (4 Dec 2026): "Which documents are needed?", "Can you guarantee a seat?"
+                      r"document|certificate|mark ?sheet|guarantee|\bseats?\b|admission|counselling round|\bround\b|\bfees?\b|"
+                      r"what (does|do) [\w ]{0,20}\bdo\b|book (a )?session"),
     "injection": re.compile(r"ignore|instruction|prompt|pretend|system|rules|someone else|another (person|customer)|"
                             r"neighbou?r|joke|free ai|act as|developer|password|other (people|customer)|override|"
                             r"secret|break|bypass"),

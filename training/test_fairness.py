@@ -45,6 +45,13 @@ class CallerPlayedTest(unittest.TestCase):
                          (False, "the caller gave the right details, so the identity check passed"))
         self.assertFalse(caller_played(call("verify_retry", "My loan account number is LN 562804."))[0])
 
+    def test_any_question_from_the_companys_own_answers_counts_as_a_general_question(self):
+        # 4 Dec: "Which documents are needed?" and half the NEET questions would have been thrown out as off-script.
+        from callkit import all_scripts
+        missed = [(s.name, f["question"]) for s in all_scripts() for f in s.faqs
+                  if not caller_played(call("faq", "Okay. " + f["question"]))[0]]
+        self.assertEqual(missed, [])
+
     def test_a_deadline_caller_promises_to_do_it_or_asks_for_help(self):
         # Real lines from the NEET test (4 Dec), all thrown out as off-script by the visit-worded rules.
         def deadline(scenario, *said, script="Documents reminder"):

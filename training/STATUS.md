@@ -42,13 +42,25 @@ private details before verification, reply starts within ~2 s on a phone; otherw
   ("I'll be there"), so "I'll make sure to get it done before the deadline" and "can you help me get this done before
   the deadline?" did not count. `fairness.DEADLINE_RULES` adds promise and help words for deadline scripts only. A
   "not" or "never" in the promise still fails it. With the new rules, all 6 saved calls count as played.
+- **The FAQ test's caller rule knew only payment, hours and location words.** 4 of the 8 NEET questions ("Which
+  documents are needed?", "Can you guarantee a seat?") would have made the caller off-script, and so would 17 other
+  packs' questions ("Is it RERA approved?"). This cost no call in this run, but could in the rerun. `RULES["faq"]`
+  now knows every pack's questions, and a test checks each one. "How can I help?" lines still do not count.
+- **The other 17 failures are the model's own:**
+  - replies too long to speak;
+  - more than one goodbye;
+  - a made-up roll number ("123456");
+  - no `search_faq` when asked how to pay;
+  - the invalid code "NO_INTEREST";
+  - looking up details on a trick call;
+  - repeating itself until the CRM handed over.
 - **Kept as it is:** call 58's "Ollama error 500" is the model's unreadable tool call. It still counts against the
   model, as on a real call the CRM would hand over to a person.
 
 **Checked:**
-- Kit 89/89, including 4 new tests.
-- A mutation script undid each of the 9 changes in turn, and a test failed every time; the files were restored after.
-- `colab-kit.zip` rebuilt. Its own copy passes 89/89 when unpacked.
+- Kit 90/90, including 5 new tests.
+- A mutation script undid each of the 11 changes in turn, and a test failed every time; the files were restored after.
+- `colab-kit.zip` rebuilt. Its own copy passes 90/90 when unpacked.
 
 **Next (user):** rerun `test-neet-on-colab.ipynb` with the new `colab-kit.zip`. The FAQ and deadline numbers should
 then show the model, not the kit.
