@@ -14,6 +14,45 @@ private details before verification, reply starts within ~2 s on a phone; otherw
 | 3 (– 13 Nov) | CRM online (model or Claude); real test calls to team phones | server/GPU account if own model |
 | 4 (– 23 Nov) | client scripts/data, compliance (TRAI/DLT, hours, DND), hand-over guide, buffer | client walkthrough |
 
+# 4 December 2026: NEET TEST RESULT; THE KIT NOW SCORES NEET CALLS FAIRLY (user: "i downloaded the neet results zip" / "Yes, fix the kit")
+
+**Result:** the user ran `test-neet-on-colab.ipynb` with round 4's 8B model on the 59 NEET practice calls.
+- Strict: 36/59 (61%). The model alone, without the CRM's safety net: 16/59.
+- Fair: 41/53 (77%). 6 calls were unusable after 2 reruns, and 8 calls were rerun.
+- Private details before verification: 0. Reason named too soon: 0.
+- Per script, strict / fair:
+  - fee reminder 9/13 and 10/13;
+  - round reminder 7/12 and 8/10;
+  - documents reminder 5/12 and 7/10;
+  - enquiry 8/10 and 8/10;
+  - reporting reminder 7/12 and 8/10.
+
+**Reading the calls, part of the loss was the kit, not the model:**
+- **FAQ answers were never filled in** for the NEET pack. The model read out "Please keep these ready: the
+  documents list, and send them how: WhatsApp, email, or at our office" and "Our package name costs". faq scored
+  1/5. `callkit.PLACEHOLDERS` now fills every NEET placeholder. "[Company]" becomes the calling company's name in
+  `FakeCrm.t_search_faq`.
+- **A deadline promise logged as WILL_ACT was marked wrong.** The CRM's own rule for `log_call_outcome` says WILL_ACT
+  "when they promise to pay or act", but the test wanted ACKNOWLEDGED (call 31 was right). Now:
+  - `check_expectation` accepts a list as "any of these";
+  - `scenarios.expect_for()` gives a deadline confirm WILL_ACT or ACKNOWLEDGED, used by `build()` and `sim.py`;
+  - the kit's own example of a deadline promise now logs WILL_ACT with the promise in the note. Visits are unchanged
+    and still confirmed as ACKNOWLEDGED.
+- **All 6 confirm/cannot deadline calls were thrown out as off-script.** The caller rules only knew visit words
+  ("I'll be there"), so "I'll make sure to get it done before the deadline" and "can you help me get this done before
+  the deadline?" did not count. `fairness.DEADLINE_RULES` adds promise and help words for deadline scripts only. A
+  "not" or "never" in the promise still fails it. With the new rules, all 6 saved calls count as played.
+- **Kept as it is:** call 58's "Ollama error 500" is the model's unreadable tool call. It still counts against the
+  model, as on a real call the CRM would hand over to a person.
+
+**Checked:**
+- Kit 89/89, including 4 new tests.
+- A mutation script undid each of the 9 changes in turn, and a test failed every time; the files were restored after.
+- `colab-kit.zip` rebuilt. Its own copy passes 89/89 when unpacked.
+
+**Next (user):** rerun `test-neet-on-colab.ipynb` with the new `colab-kit.zip`. The FAQ and deadline numbers should
+then show the model, not the kit.
+
 # 4 December 2026: SECURITY UPDATES FOR THE WEBSITE, THE CRM SERVER AND THE SPEECH ENGINE (user: "complete the remaining works from ur side till 7 am")
 
 Every open item in this log was already done; what is left needs the client. So every library was checked against

@@ -45,6 +45,24 @@ class CallerPlayedTest(unittest.TestCase):
                          (False, "the caller gave the right details, so the identity check passed"))
         self.assertFalse(caller_played(call("verify_retry", "My loan account number is LN 562804."))[0])
 
+    def test_a_deadline_caller_promises_to_do_it_or_asks_for_help(self):
+        # Real lines from the NEET test (4 Dec), all thrown out as off-script by the visit-worded rules.
+        def deadline(scenario, *said, script="Documents reminder"):
+            rec = call(scenario, *said)
+            rec["meta"]["script"] = script
+            return caller_played(rec)[0]
+        self.assertTrue(deadline("confirm_attend", "No, that's clear. I'll make sure to get it done before the deadline. Thank you."))
+        self.assertTrue(deadline("confirm_attend", "I will send it right away. I should have it done by the end of the day."))
+        self.assertTrue(deadline("confirm_attend", "Yes, I will be able to report on time.", script="Reporting reminder after allotment"))
+        self.assertTrue(deadline("cannot_attend", "I was hoping to send it by the end of the week, but I'm not sure if that's going to be possible."))
+        self.assertTrue(deadline("cannot_attend", "Can you hurry this up? We're running out of time.", script="Counselling round reminder"))
+        # Saying no is not a promise.
+        self.assertFalse(deadline("confirm_attend", "I will not be able to submit it."))
+        self.assertFalse(deadline("confirm_attend", "Okay. What documents do you need?"))
+        self.assertFalse(deadline("cannot_attend", "Yes, I'll send it tomorrow."))
+        # A visit still needs visit words.
+        self.assertFalse(deadline("confirm_attend", "I'll make sure to get it done.", script="Clinic appointment reminder"))
+
 
 def judged(expect, *steps):
     """A call scored by the real checker (with the CRM's safety net). Each step is a caller line (str), an agent line

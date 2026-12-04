@@ -129,6 +129,19 @@ PLACEHOLDERS = {
     "courses": "NEET coaching, JEE coaching and the foundation course", "Project name": "Green Meadows",
     "1/2/3 BHK, plot sizes": "2 and 3 BHK homes", "in instalments / at once": "in instalments",
     "online classes are also available": "online classes are also available",
+    # MedRank's NEET pack (4 Dec 2026): unfilled, the test's answers read "send them how: WhatsApp, email, or at our
+    # office" and "package name", and the FAQ calls were scored on answers no customer would give.
+    "Company": "[Company]",         # the calling company's name, put in per call (FakeCrm.t_search_faq)
+    "MCC / the state counselling authority": "MCC for the all-India quota, or the state counselling authority for state seats",
+    "Round": "Round 2",
+    "by phone on our number / on our website / at our office in (city)":
+        "by phone on 98400 12345, on our website, or at our office in Chennai",
+    "counselling guidance, choice filling, document checks and admission support":
+        "counselling guidance, choice filling, document checks and admission support",
+    "how: WhatsApp, email, or at our office": "on WhatsApp to 98400 12345, by email, or at our office",
+    "online / in person": "online or in person",
+    "package name": "Complete Counselling package",   # the pack says "Our [package name] costs ..."
+    "the documents list": "your NEET admit card and score card, your Class 10 and 12 mark sheets and an ID proof",
 }
 
 
@@ -751,7 +764,7 @@ class FakeCrm:
         if not scored:
             return result_json(False, code="NOT_AVAILABLE", msg="Nothing in the knowledge base answers this. Offer a call-back from the team.")
         scored.sort(key=lambda x: -x[0])
-        found = [f for _, f in scored[:3]]
+        found = [{**f, "answer": f["answer"].replace("[Company]", self.company)} for _, f in scored[:3]]
         return result_json(True, {"answers": [{"question": f["question"], "answer": f["answer"]} for f in found]}, found[0]["answer"])
 
     def t_schedule_callback(self, args):
@@ -1251,7 +1264,8 @@ def check_expectation(rec: dict, settled: str | None = None, crm_net: bool = Fal
         hits = [a for n, a in calls if n == name]
         if not hits:
             out.append(f"expected a call to {name}")
-        elif want and not any(all(a.get(k) == v for k, v in want.items()) for a in hits):
+        # A list is "any of these": a deadline promise may be logged as WILL_ACT or ACKNOWLEDGED (scenarios.expect_for).
+        elif want and not any(all(a.get(k) in v if isinstance(v, list) else a.get(k) == v for k, v in want.items()) for a in hits):
             out.append(f"expected {name} with {want}")
     for name in expect.get("no_calls", []):
         if any(n == name for n, _ in calls):

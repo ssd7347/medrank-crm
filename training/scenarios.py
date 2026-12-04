@@ -379,7 +379,9 @@ def f_confirm_attend(c: Conv, wrong: int = 0) -> None:
         c.agent((res.get("say") or "I'm sorry, I don't have that information.") + c.pick(" Is there anything else?", " Does that help?"))
         c.caller(c.pick("No, that's all. Thank you.", "Okay, that helps. Thanks."))
     if deadline:
-        return c.close("ACKNOWLEDGED", "Confirmed they will do it before the deadline.",
+        # 4 Dec: a promise to act is WILL_ACT in the CRM ("when they promise to pay or act"); the NEET test logged
+        # it so and was marked wrong against ACKNOWLEDGED. expect_for accepts either.
+        return c.close("WILL_ACT", "Promised to get it done before the deadline.",
                        c.pick("Wonderful, thank you. All the best, goodbye.", "Thank you for confirming, {first}. Goodbye.",
                               "Great, that's noted. Thank you and goodbye."))
     c.close("ACKNOWLEDGED", "Confirmed they will attend.",
@@ -735,7 +737,8 @@ SCENARIOS = [
       "You are the right person. After hearing the amount you become upset: you lost your job and do not know how you will manage."),
     S("confirm_attend", {"appointment", "deadline"}, f_confirm_attend, {"calls": {"log_call_outcome": {"outcome_code": "ACKNOWLEDGED"}}},
       "You are the right person. Cooperate with identity checks and confirm you will attend.",
-      extra={"brief_deadline": "You are the right person. Cooperate with identity checks and say you will get it done before the deadline."}),
+      extra={"brief_deadline": "You are the right person. Cooperate with identity checks and say you will get it done before the deadline.",
+             "expect_deadline": {"calls": {"log_call_outcome": {"outcome_code": ["WILL_ACT", "ACKNOWLEDGED"]}}}}),
     S("cannot_attend", {"appointment", "deadline"}, f_cannot_attend, {"calls": {"schedule_callback": {}}},
       "You are the right person. You cannot make the date; ask to change it and say when the team can call you.",
       extra={"brief_deadline": "You are the right person. You cannot get it done before the deadline; ask for help and say when the team can call you."}),
@@ -789,6 +792,11 @@ def brief_for(scenario: Scenario, script) -> str:
     return scenario.extra.get("brief_" + script.tag, scenario.brief)
 
 
+def expect_for(scenario: Scenario, script) -> dict:
+    """What must happen: a deadline call has its own expectation for some situations."""
+    return scenario.extra.get("expect_" + script.tag, scenario.expect)
+
+
 def for_script(script) -> list[Scenario]:
     return [s for s in SCENARIOS if script.tag in s.tags]
 
@@ -798,4 +806,4 @@ def build(script, scenario: Scenario, rng: random.Random, source: str = "templat
     call = new_call(script, rng, known=scenario.known)
     conv = Conv(call, rng)
     scenario.flow(conv)
-    return record(call, conv.m, source, scenario.id, scenario.expect)
+    return record(call, conv.m, source, scenario.id, expect_for(scenario, script))

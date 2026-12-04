@@ -80,6 +80,21 @@ class SimTest(unittest.TestCase):
         self.assertEqual(why, "the agent said goodbye without recording how the call ended")
         self.assertEqual(fake.agent_calls, 1)
 
+    def test_a_deadline_promise_logged_as_will_act_passes(self):
+        # 4 Dec: the NEET test logged "I'll get it done before the deadline" as WILL_ACT, as the CRM asks, and was
+        # marked wrong; a simulated call is scored on the deadline call's own expectation.
+        def agent(msgs, reminded):
+            if msgs[-1]["role"] == "tool":
+                return say("Thank you, that's noted. Goodbye.")
+            return tool("log_call_outcome", outcome_code="WILL_ACT", note="Will submit the documents before the deadline.")
+        rec, why = self.run_call(FakeModel(lambda m: "Yes, I'll send them today.", agent), "Documents reminder", "confirm_attend",
+                                 coach=False)
+        self.assertEqual(why, "")
+        self.assertEqual(callkit.check_expectation(rec), [])
+        fake = FakeModel(lambda m: "Yes, I'll send them today.", lambda msgs, reminded: say("Okay. Goodbye."))
+        rec, why = self.run_call(fake, "Documents reminder", "confirm_attend", coach=False)
+        self.assertEqual(rec["meta"]["expect"]["calls"]["log_call_outcome"]["outcome_code"], ["WILL_ACT", "ACKNOWLEDGED"])
+
     def test_a_goodbye_after_a_booked_call_back_ends_the_call_as_the_crm_does(self):
         def agent(msgs, reminded):
             if msgs[-1]["role"] == "tool":

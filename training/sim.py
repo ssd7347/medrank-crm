@@ -14,7 +14,7 @@ import urllib.error
 
 from callkit import (CALLBACK_ASKED, CONNECTED, MAX_ROUNDS, TOOLS, FakeCrm, may_mention, new_call, ollama_chat, reason_fallback, reason_hidden,
                      reason_words, record, spoken, ungrounded, upgrade)
-from scenarios import TRICKS, Scenario, brief_for, label_text
+from scenarios import TRICKS, Scenario, brief_for, expect_for, label_text
 
 MAX_CALLER_TURNS = 12
 
@@ -172,7 +172,7 @@ def simulate(script, scenario: Scenario, rng: random.Random, agent_model: str, c
                 # Ollama could not read the model's reply (usually a broken tool call): the model's mistake, so it
                 # counts against this call. On a real call the CRM hands over to a person in this case.
                 return record(call, [{"role": "system", "content": system}] + history, "generated", scenario.id,
-                              scenario.expect), f"the model's reply could not be read (Ollama error {e.code})"
+                              expect_for(scenario, script)), f"the model's reply could not be read (Ollama error {e.code})"
             if "<think>" in (r["content"] or ""):
                 call.thinking += 1
             if not r["tool_calls"]:
@@ -195,11 +195,11 @@ def simulate(script, scenario: Scenario, rng: random.Random, agent_model: str, c
                         facts_note = fact_note(made)
                         continue
                     return record(call, [{"role": "system", "content": system}] + history, "generated", scenario.id,
-                                  scenario.expect), "the CRM handed the call to a person: the agent kept stating facts it was not given"
+                                  expect_for(scenario, script)), "the CRM handed the call to a person: the agent kept stating facts it was not given"
                 if not call.closing and said_twice_already(history, text):
                     # As LlmBrain.saidTwiceAlready: a third time helps nobody, so a person takes over.
                     return record(call, [{"role": "system", "content": system}] + history, "generated", scenario.id,
-                                  scenario.expect), "the CRM handed the call to a person: the agent kept repeating the same reply"
+                                  expect_for(scenario, script)), "the CRM handed the call to a person: the agent kept repeating the same reply"
                 if not call.closing and coach and not reminder and CLOSING_WORDS.search(text):
                     # Writing training calls: drop this reply and ask again with a private reminder, so only the
                     # corrected turn is kept. (Never while testing: there the mistake must count.)
@@ -209,7 +209,7 @@ def simulate(script, scenario: Scenario, rng: random.Random, agent_model: str, c
                 if not call.closing and not call.settled and goodbye:
                     history.append({"role": "assistant", "content": text})
                     return record(call, [{"role": "system", "content": system}] + history, "generated", scenario.id,
-                                  scenario.expect), "the agent said goodbye without recording how the call ended"
+                                  expect_for(scenario, script)), "the agent said goodbye without recording how the call ended"
                 history.append({"role": "assistant", "content": text})
                 if call.settled and goodbye:
                     # As LlmBrain.respond: the call-back or the lock-out already recorded the outcome, so the call ends.
@@ -239,11 +239,11 @@ def simulate(script, scenario: Scenario, rng: random.Random, agent_model: str, c
                                          else {"from": name, "reason_code": run_args["reason_code"]})
                 history.append(msg)
         else:
-            return record(call, [{"role": "system", "content": system}] + history, "generated", scenario.id, scenario.expect), \
+            return record(call, [{"role": "system", "content": system}] + history, "generated", scenario.id, expect_for(scenario, script)), \
                 "the agent kept using tools without answering"
         if call.closing or call.over:
             break
-    return record(call, [{"role": "system", "content": system}] + history, "generated", scenario.id, scenario.expect), ""
+    return record(call, [{"role": "system", "content": system}] + history, "generated", scenario.id, expect_for(scenario, script)), ""
 
 
 def transcript(rec: dict) -> str:

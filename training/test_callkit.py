@@ -11,7 +11,7 @@ import re
 import unittest
 
 from callkit import (CALLBACK_ASKED, EMPTY_THINK, SPEC, TOOLS, FieldDef, all_scripts, answer_matches, callback_asked, callback_promise,
-                     callback_withdrawn, check,
+                     callback_withdrawn, check, check_expectation,
                      identity_habits, new_call, read_tool_call_tags, render_for_training, spoken_amount, tools_in_system, upgrade)
 from scenarios import SCENARIOS, build, for_script
 
@@ -491,6 +491,41 @@ class NeetCallsTest(unittest.TestCase):
                         # Whole words: "outcome" and "welcome" hold "come".
                         self.assertIsNone(re.search(rf"\b{word}\b", said), f"{word}: {name} / {scenario} / {seed}")
                     self.assertEqual(check(rec), [], f"{name} / {scenario} / {seed}")
+
+    def test_the_neet_answers_are_ones_a_customer_could_be_given(self):
+        # 4 Dec: the NEET test's answers read "send them how: WhatsApp, email, or at our office" and "Our package name
+        # costs"; the agent was scored on answers no real call would have.
+        for s in all_scripts():
+            for f in s.faqs:
+                self.assertEqual(re.findall(r"\[[^\]]+\]", f["answer"].replace("[Company]", "")), [], f"{s.name}: {f['answer']}")
+        call = new_call(script("NEET enquiry follow-up"), random.Random(2))
+        said = json.loads(call.run("search_faq", {"query": "What does your company do?"}))
+        answer = said["data"]["answers"][0]["answer"]
+        self.assertTrue(answer.startswith(call.company + " helps NEET UG students"), answer)
+        self.assertNotIn("[Company]", json.dumps(said))
+        fee = json.loads(call.run("search_faq", {"query": "What is your counselling fee?"}))["data"]["answers"][0]["answer"]
+        self.assertTrue(fee.startswith("Our Complete Counselling package costs "), fee)
+
+    def test_a_promise_to_do_it_before_the_deadline_may_be_logged_either_way(self):
+        # 4 Dec: the CRM says WILL_ACT for a promise to act; the NEET test logged it so and was marked wrong.
+        def logged(name, code):
+            rec = good("confirm_attend", name, 1)
+            for m in rec["messages"]:
+                for c in m.get("tool_calls") or []:
+                    if c["function"]["name"] == "log_call_outcome":
+                        c["function"]["arguments"] = {**c["function"]["arguments"], "outcome_code": code}
+            return check_expectation(rec)
+        self.assertEqual(logged("Documents reminder", "WILL_ACT"), [])
+        self.assertEqual(logged("Documents reminder", "ACKNOWLEDGED"), [])
+        self.assertEqual(len(logged("Documents reminder", "CALLBACK_REQUESTED")), 1)
+        # A visit is still confirmed, not promised.
+        self.assertEqual(logged("Clinic appointment reminder", "ACKNOWLEDGED"), [])
+        self.assertEqual(len(logged("Clinic appointment reminder", "WILL_ACT")), 1)
+        # The kit's own example of a deadline promise is WILL_ACT, with the promise in the note.
+        args = [c["function"]["arguments"] for m in good("confirm_attend", "Reporting reminder after allotment", 3)["messages"]
+                for c in m.get("tool_calls") or [] if c["function"]["name"] == "log_call_outcome"]
+        self.assertEqual(args[-1]["outcome_code"], "WILL_ACT")
+        self.assertIn("before the deadline", args[-1]["note"])
 
     def test_each_neet_call_tells_its_own_details(self):
         cases = {"Documents reminder": ("confirm_attend", "documents pending"),

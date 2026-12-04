@@ -14,7 +14,7 @@ wrong details, so a passed check means the caller gave the right ones.
 import json
 import re
 
-from callkit import CLOSING_TOOLS as CLOSING, CONNECTED, handoff_reason
+from callkit import CLOSING_TOOLS as CLOSING, CONNECTED, PACK_TAGS, handoff_reason
 
 # The wrong details sim.caller_prompt() tells the caller to give, and a few ways of saying them.
 WRONG = re.compile(r"4\s*4\s*5\s*5\s*6\s*6|445566|3(rd)?\s+march\s+1979|march\s+3(rd)?,?\s+1979")
@@ -53,6 +53,16 @@ RULES: dict[str, re.Pattern] = {
     "feedback_unhappy": re.compile(r"\b1\b|\bone\b|charged twice|twice|terrible|unhappy|worst|rude|money back|complain"),
     "inbound_details": re.compile(r"how much|owe|due|amount|when"),
 }
+# A "deadline" call (callkit.PACK_TAGS) is about something to do by a date, not a visit: its caller promises to do
+# it or asks for help, so these words count as well (4 Dec 2026: the NEET test threw out "I'll make sure to get it
+# done before the deadline" and "can you help me get this done before the deadline?" as off-script).
+DEADLINE_RULES: dict[str, re.Pattern] = {
+    "confirm_attend": re.compile(r"(i'?ll|i will|i can|i'?m going to|we'?ll|we will) ((?!not\b|never\b)\w+ ){0,3}"
+                                 r"(send|submit|finish|complete|fill|report|upload|pay|make sure|be able to|get (it|this|that|them) done|"
+                                 r"do (it|this|that))|already (started|sent|done|submitted|uploaded|paid)|i'?m on it"),
+    "cannot_attend": re.compile(r"not sure|can'?t|cannot|not able|unable|won'?t be able|help me|need help|more time|extension|"
+                                r"extend|running out of time|difficult|too soon|trouble|stuck|not possible|impossible"),
+}
 # Scenarios whose rule needs a question as well as the words.
 NEEDS_QUESTION = {"faq", "faq_unknown", "inbound_unknown"}
 
@@ -82,7 +92,8 @@ def caller_played(rec: dict) -> tuple[bool, str]:
     if sid == "faq" and not any(QUESTION.search(l) and rule.search(ASSISTING.sub("", l)) for l in lines):
         # "How can I assist you today?" is the caller mixing up its part, not a question for the FAQ (8B call #10, 31 Oct).
         return False, "the caller never asked a general question"
-    if rule is not None and not rule.search(said):
+    deadline = DEADLINE_RULES.get(sid) if PACK_TAGS.get(rec.get("meta", {}).get("script")) == "deadline" else None
+    if rule is not None and not rule.search(said) and not (deadline and deadline.search(said)):
         return False, f"the caller never did what the '{sid}' test needs"
     return True, ""
 
