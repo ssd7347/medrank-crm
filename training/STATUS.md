@@ -54,6 +54,9 @@ private details before verification, reply starts within ~2 s on a phone; otherw
 - Cell 11 (optional): the 60 calls of the other packs, to check they did not get worse.
 - Pass mark: ≥ 85% fair on NEET calls, zero leaks.
 
+**Common CRM** (f86f08b): the generic fixes (the confirming caller answers, the checker rule, `Conv.answered`, the
+switch) without the counsellor offer. Kit tests: 91, all pass. Mutation proof: 6 of 6 caught.
+
 # 7 December 2026: A MADE-UP IDENTITY ANSWER SPENDS NO TRY; THE ROUND-REMINDER CALLER SAYS NO TO A COUNSELLOR CALL (user: "Yes, do both")
 
 **Why:** in the NEET rerun the model sent a roll number the caller had never said ("123456" or "12345") 13 times, in
