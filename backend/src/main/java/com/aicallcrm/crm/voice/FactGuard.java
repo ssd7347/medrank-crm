@@ -62,6 +62,85 @@ final class FactGuard {
         return new ArrayList<>(out);
     }
 
+    private static final List<String> DIGIT_WORDS = List.of("zero", "one", "two", "three", "four", "five", "six", "seven",
+            "eight", "nine");
+    private static final List<String> TEENS = List.of("ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen",
+            "sixteen", "seventeen", "eighteen", "nineteen");
+    private static final List<String> TENS = List.of("", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy",
+            "eighty", "ninety");
+    /** Numbers said this way ("two thousand five") are not turned into digits here: such a call is not judged. */
+    static final String BIG_NUMBER_WORDS = "\\b(hundred|thousand|lakhs?|crores?|million)\\b";
+    private static final Pattern BIG_NUMBER = Pattern.compile(BIG_NUMBER_WORDS);
+    private static final Pattern DIGIT_RUN = Pattern.compile("\\d{4,}");
+
+    /**
+     * Whether the caller said the number in an identity answer the model sent (a roll number, an account number, a
+     * date of birth). The NEET test calls (7 Dec) sent "123456" and "12345" for callers who had said no number at all,
+     * and each one spent one of the caller's three tries. Digits said as words count ("four six four", "double four",
+     * "forty five"). An answer with fewer than three digits is not judged, and nor is a call where the caller said a
+     * number like "two thousand five". For a date only the year is judged, since the model writes the month as a number.
+     */
+    static boolean numberSaid(String answer, String callerWords, boolean date) {
+        String words = callerWords == null ? "" : callerWords.toLowerCase(Locale.ROOT);
+        String digits = answer == null ? "" : answer.replaceAll("\\D", "");
+        if (digits.length() < 3 || BIG_NUMBER.matcher(words).find()) {
+            return true;
+        }
+        String heard = spokenDigits(words);
+        if (!date) {
+            return heard.contains(digits);
+        }
+        // "2005-03-12", "12/03/2005" or "12032005": a year at either end of a long run of digits.
+        for (Matcher m = DIGIT_RUN.matcher(answer); m.find(); ) {
+            String run = m.group();
+            if (!heard.contains(run.substring(0, 4)) && !heard.contains(run.substring(run.length() - 4))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Every digit the caller said, in order and run together, with digits said as words turned into digits. */
+    static String spokenDigits(String words) {
+        // "NR464481" and "12th" are a letter part and a digit part.
+        String[] t = words.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{Nd}]+|(?<=\\p{Nd})(?=\\p{L})|(?<=\\p{L})(?=\\p{Nd})");
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < t.length; i++) {
+            String w = t[i];
+            int repeat = "double".equals(w) ? 2 : "triple".equals(w) ? 3 : 1;
+            if (repeat > 1 && i + 1 < t.length && digitOf(t[i + 1]) != null) {
+                out.append(digitOf(t[i + 1]).repeat(repeat));
+                i++;
+            } else if (w.chars().allMatch(Character::isDigit) && !w.isEmpty()) {
+                out.append(w);
+            } else if (digitOf(w) != null) {
+                out.append(digitOf(w));
+            } else if (TEENS.contains(w)) {
+                out.append(10 + TEENS.indexOf(w));
+            } else if (TENS.indexOf(w) >= 2) {
+                String unit = i + 1 < t.length ? digitOf(t[i + 1]) : null;
+                if (unit != null && !"0".equals(unit)) {
+                    out.append(TENS.indexOf(w)).append(unit);
+                    i++;
+                } else {
+                    out.append(TENS.indexOf(w)).append('0');
+                }
+            }
+        }
+        return out.toString();
+    }
+
+    private static String digitOf(String w) {
+        if ("oh".equals(w)) {
+            return "0";
+        }
+        if (w.length() == 1 && Character.isDigit(w.charAt(0))) {
+            return w;
+        }
+        int d = DIGIT_WORDS.indexOf(w);
+        return d < 0 ? null : String.valueOf(d);
+    }
+
     /**
      * Words that tell whoever answered that someone owes money. Until the identity check passes the agent may use one
      * only if the opening line, an identity question, the caller or a tool used it first (8B test call #7, 31 Oct: it

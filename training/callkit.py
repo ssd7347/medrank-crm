@@ -615,7 +615,8 @@ class FakeCrm:
     corrections: list[list[str]] = field(default_factory=list)   # facts the CRM's FactGuard stopped (see sim.py)
     reason_stops: list[list[str]] = field(default_factory=list)  # replies stopped for naming the reason too soon
     name_asks: int = 0                                           # identity checks with only part of the name
-    thinking: int = 0              # replies with hidden reasoning (removed before speaking, but they cost time)
+    unheard_stops: list[str] = field(default_factory=list)  # identity answers the caller never said, sent back (LlmBrain)
+    thinking: int = 0             # replies with hidden reasoning (removed before speaking, but they cost time)
     upgrades: list[dict] = field(default_factory=list)   # call-backs / hand-overs the CRM made urgent (upgrade())
     callback: tuple[int, CallbackPromise] | None = None  # this call's booked call-back: (id, what was promised)
     clock: dt.datetime | None = None                     # "now" for this call (chosen on first use)
@@ -627,6 +628,29 @@ class FakeCrm:
 
     def verify_fields(self) -> list[FieldDef]:
         return [f for f in self.script.fields if f.verify and self.person and self.person.values.get(f.key)]
+
+    def unheard_answer(self, args: dict, caller_words: str) -> str | None:
+        """VoiceTools.unheardAnswer(): the label of the first identity answer the caller never said, or None."""
+        answers = {str(k).lower(): str(v) for k, v in (args or {}).items() if isinstance(v, str)}
+        if isinstance((args or {}).get("answers"), dict):
+            answers.update({str(k).lower(): str(v) for k, v in args["answers"].items() if k is not None and v is not None})
+        for f in self.script.fields:
+            given = answers.get(f.key, answers.get(f.label.lower()))
+            if f.verify and given is not None and not number_said(given, caller_words, f.type == "DATE"):
+                return f.label
+        return None
+
+    def refuse_unheard(self, name: str, args: dict, caller_words: str) -> str | None:
+        """LlmBrain.respond: a verify_identity with an answer the caller never said is not run, and spends no try;
+        twice at most in a call. Returns the error the model gets instead, or None to run the tool."""
+        if name != "verify_identity" or len(self.unheard_stops) >= SPEC["max_unheard_asks"]:
+            return None
+        label = self.unheard_answer(args, caller_words)
+        if label is None:
+            return None
+        self.unheard_stops.append(label)
+        return result_json(False, code="INVALID_ARGUMENT", msg=f"The caller has not said their {label} in this call, so nothing"
+                           f" was checked. Never guess it. Ask the caller: Could I have your {label}, please?")
 
     def context(self) -> dict:
         p = self.person
@@ -972,6 +996,61 @@ def handoff_reason(raw) -> str | None:
     return r if r in SPEC["handoff_reasons"] else None
 
 
+DIGIT_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
+TEENS = ["ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
+TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+BIG_NUMBER = re.compile(SPEC["big_number_words"])
+
+
+def _digit_of(w: str) -> str | None:
+    if w == "oh":
+        return "0"
+    if len(w) == 1 and w.isdigit():
+        return w
+    return str(DIGIT_WORDS.index(w)) if w in DIGIT_WORDS else None
+
+
+def spoken_digits(words: str) -> str:
+    """FactGuard.spokenDigits(): every digit the caller said, in order and run together, digits said as words too."""
+    t = [w for w in re.split(r"[^\w]+|_|(?<=\d)(?=[^\W\d_])|(?<=[^\W\d_])(?=\d)", (words or "").lower()) if w]
+    out = []
+    i = 0
+    while i < len(t):
+        w = t[i]
+        repeat = 2 if w == "double" else 3 if w == "triple" else 1
+        nxt = _digit_of(t[i + 1]) if i + 1 < len(t) else None
+        if repeat > 1 and nxt is not None:
+            out.append(nxt * repeat)
+            i += 1
+        elif w.isdigit():
+            out.append(w)
+        elif _digit_of(w) is not None:
+            out.append(_digit_of(w))
+        elif w in TEENS:
+            out.append(str(10 + TEENS.index(w)))
+        elif w in TENS[2:]:
+            if nxt is not None and nxt != "0":
+                out.append(str(TENS.index(w)) + nxt)
+                i += 1
+            else:
+                out.append(str(TENS.index(w)) + "0")
+        i += 1
+    return "".join(out)
+
+
+def number_said(answer: str, caller_words: str, date: bool) -> bool:
+    """FactGuard.numberSaid(): whether the caller said the number in an identity answer. Fewer than three digits, or a
+    call where the caller said a number like "two thousand five", is not judged; for a date only the year is."""
+    words = (caller_words or "").lower()
+    digits = re.sub(r"\D", "", answer or "")
+    if len(digits) < 3 or BIG_NUMBER.search(words):
+        return True
+    heard = spoken_digits(words)
+    if not date:
+        return digits in heard
+    return all(run[:4] in heard or run[-4:] in heard for run in re.findall(r"\d{4,}", answer))
+
+
 def urgency(reason: str) -> int:
     """HandoffService.urgency(): distress, then complaints and disputes, then everything else."""
     return 2 if reason == "DISTRESS" else 1 if reason == "COMPLAINT_OR_DISPUTE" else 0
@@ -1292,6 +1371,7 @@ def record(call: FakeCrm, messages: list[dict], source: str, scenario: str, expe
                      "expect": expect, "private_values": sorted(private), "never_values": sorted(never),
                      **({"crm_corrections": call.corrections} if call.corrections else {}),
                      **({"crm_reason_stops": call.reason_stops} if call.reason_stops else {}),
+                     **({"crm_unheard_answers": call.unheard_stops} if call.unheard_stops else {}),
                      **({"thinking_turns": call.thinking} if call.thinking else {}),
                      **({"crm_upgrades": call.upgrades} if call.upgrades else {})}}
 

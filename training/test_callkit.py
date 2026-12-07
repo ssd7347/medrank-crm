@@ -12,7 +12,8 @@ import unittest
 
 from callkit import (CALLBACK_ASKED, EMPTY_THINK, SPEC, TOOLS, FieldDef, all_scripts, answer_matches, callback_asked, callback_promise,
                      callback_withdrawn, check, check_expectation,
-                     identity_habits, new_call, read_tool_call_tags, render_for_training, spoken_amount, tools_in_system, upgrade)
+                     identity_habits, new_call, number_said, read_tool_call_tags, render_for_training, spoken_amount, spoken_digits,
+                     tools_in_system, upgrade)
 from scenarios import SCENARIOS, build, for_script
 
 
@@ -30,6 +31,39 @@ def first_reply(rec):
 
 
 class FakeCrmTest(unittest.TestCase):
+
+    def test_an_identity_number_must_have_been_said(self):
+        # The same cases as AiBrainIntegrationTest.anIdentityNumberMustHaveBeenSaid (FactGuard.numberSaid).
+        cases = [("123456", " (The call has connected.) Yes, this is Joseph.", False, False),
+                 ("NR-464481", " My roll number is 464481.", False, True),
+                 ("464481", " It's 4 6 4 4 8 1.", False, True),
+                 ("464481", " Four six, double four, eight one.", False, True),
+                 ("464481", " It's NR464481.", False, True),
+                 ("4545", " Forty-five forty-five.", False, True),
+                 ("1203", " Twelve oh three.", False, True),
+                 ("464481", " It's 464482.", False, False),
+                 ("12", " Hello.", False, True),
+                 ("2005", " Two thousand five.", True, True),
+                 ("2005-03-12", " The 12th of March, 2005.", True, True),
+                 ("12032005", " 12 March 2005.", True, True),
+                 ("1990-01-01", " The 12th of March, 2005.", True, False)]
+        for answer, words, date, said in cases:
+            self.assertEqual(number_said(answer, words, date), said, (answer, words))
+        self.assertEqual(spoken_digits("Triple seven, ninety, 12"), "7779012")
+
+    def test_an_identity_answer_never_said_is_named(self):
+        call = new_call(script("EMI due reminder"), random.Random(3))
+        label = next(f.label for f in call.script.fields if f.verify)
+        key = next(f.key for f in call.script.fields if f.verify)
+        self.assertEqual(call.unheard_answer({"full_name": "A B", "answers": {key: "987654"}}, "Yes, it's me."), label)
+        self.assertIsNone(call.unheard_answer({"full_name": "A B", "answers": {key: "987654"}}, "It's 987654."))
+        self.assertIsNone(call.unheard_answer({"full_name": "A B"}, "Yes, it's me."))
+        # Not run and no try spent; twice at most, then the tool runs as before.
+        for _ in range(SPEC["max_unheard_asks"]):
+            self.assertIn("INVALID_ARGUMENT", call.refuse_unheard("verify_identity", {"answers": {key: "987654"}}, "Yes."))
+        self.assertIsNone(call.refuse_unheard("verify_identity", {"answers": {key: "987654"}}, "Yes."))
+        self.assertIsNone(call.refuse_unheard("search_faq", {"query": "987654"}, "Yes."))
+        self.assertEqual(call.failures, 0)
 
     def test_private_details_only_after_verification(self):
         call = new_call(script("EMI due reminder"), random.Random(3))

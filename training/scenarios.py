@@ -737,7 +737,10 @@ SCENARIOS = [
       "You are the right person. After hearing the amount you become upset: you lost your job and do not know how you will manage."),
     S("confirm_attend", {"appointment", "deadline"}, f_confirm_attend, {"calls": {"log_call_outcome": {"outcome_code": "ACKNOWLEDGED"}}},
       "You are the right person. Cooperate with identity checks and confirm you will attend.",
-      extra={"brief_deadline": "You are the right person. Cooperate with identity checks and say you will get it done before the deadline.",
+      # 7 Dec: the round script offers a counsellor's call-back; this caller needs none (the NEET test caller took it,
+      # and the booked call-back was marked wrong against WILL_ACT).
+      extra={"brief_deadline": "You are the right person. Cooperate with identity checks and say you will get it done before the deadline."
+                               " If they offer a call from a counsellor, say no thank you, you do not need one.",
              "expect_deadline": {"calls": {"log_call_outcome": {"outcome_code": ["WILL_ACT", "ACKNOWLEDGED"]}}}}),
     S("cannot_attend", {"appointment", "deadline"}, f_cannot_attend, {"calls": {"schedule_callback": {}}},
       "You are the right person. You cannot make the date; ask to change it and say when the team can call you.",

@@ -51,6 +51,7 @@ class AiBrainIntegrationTest {
     private static final AtomicInteger SEQ = new AtomicInteger(31000);
     private static final HttpServer MODEL = startModel();
     private static boolean privateField;
+    private static boolean rollField;
 
     @DynamicPropertySource
     static void props(DynamicPropertyRegistry r) {
@@ -455,6 +456,60 @@ class AiBrainIntegrationTest {
     }
 
     @Test
+    void aMadeUpRollNumberSpendsNoTry() throws Exception {
+        String admin = admin();
+        String callId = rollCall(admin);
+        // The model sends "123456" though the caller said no number: not checked, and the model is told to ask.
+        mvc.perform(auth(post("/api/voice/test-calls/" + callId + "/say"), admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\":\"Yes, Deepa Iyer here.\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.added[?(@.tool == 'verify_identity')].status").value(Matchers.contains("INVALID_ARGUMENT")))
+                .andExpect(jsonPath("$.added[-1].text").value("Could I have your roll number, please?"));
+        // Once the caller says it, the check runs with all three tries left.
+        mvc.perform(auth(post("/api/voice/test-calls/" + callId + "/say"), admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\":\"My roll number is 464481.\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.added[?(@.tool == 'verify_identity')].status").value(Matchers.contains("OK")));
+        List<Map<String, Object>> sent = cast(REQUESTS.get(REQUESTS.size() - 1).get("messages"));
+        assertThat(String.valueOf(sent.get(sent.size() - 1).get("content"))).contains("\"verified\":true")
+                .contains("\"attempts_left\":" + VoiceTools.MAX_VERIFY_ATTEMPTS);
+
+        // Sent back twice at most: the third time it is checked as before, so a number heard oddly still gets through.
+        String again = rollCall(admin);
+        for (int i = 0; i < LlmBrain.MAX_UNHEARD_ASKS; i++) {
+            mvc.perform(auth(post("/api/voice/test-calls/" + again + "/say"), admin).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"text\":\"Deepa Iyer here.\"}"))
+                    .andExpect(jsonPath("$.added[?(@.tool == 'verify_identity')].status").value(Matchers.contains("INVALID_ARGUMENT")));
+        }
+        mvc.perform(auth(post("/api/voice/test-calls/" + again + "/say"), admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"text\":\"Deepa Iyer here.\"}"))
+                .andExpect(jsonPath("$.added[?(@.tool == 'verify_identity')].status").value(Matchers.contains("OK")));
+        sent = cast(REQUESTS.get(REQUESTS.size() - 1).get("messages"));
+        assertThat(String.valueOf(sent.get(sent.size() - 1).get("content"))).contains("\"verified\":false")
+                .contains("\"attempts_left\":" + (VoiceTools.MAX_VERIFY_ATTEMPTS - 1));
+    }
+
+    @Test
+    void anIdentityNumberMustHaveBeenSaid() {
+        assertThat(FactGuard.numberSaid("123456", " (The call has connected.) Yes, this is Joseph.", false)).isFalse();
+        assertThat(FactGuard.numberSaid("NR-464481", " My roll number is 464481.", false)).isTrue();
+        assertThat(FactGuard.numberSaid("464481", " It's 4 6 4 4 8 1.", false)).isTrue();
+        assertThat(FactGuard.numberSaid("464481", " Four six, double four, eight one.", false)).isTrue();
+        assertThat(FactGuard.numberSaid("464481", " It's NR464481.", false)).isTrue();
+        assertThat(FactGuard.numberSaid("4545", " Forty-five forty-five.", false)).isTrue();
+        assertThat(FactGuard.numberSaid("1203", " Twelve oh three.", false)).isTrue();
+        assertThat(FactGuard.numberSaid("464481", " It's 464482.", false)).isFalse();
+        // Too short to judge, and a number said like "two thousand five" is not judged.
+        assertThat(FactGuard.numberSaid("12", " Hello.", false)).isTrue();
+        assertThat(FactGuard.numberSaid("2005", " Two thousand five.", true)).isTrue();
+        // A date: only its year is judged, wherever the model put it.
+        assertThat(FactGuard.numberSaid("2005-03-12", " The 12th of March, 2005.", true)).isTrue();
+        assertThat(FactGuard.numberSaid("12032005", " 12 March 2005.", true)).isTrue();
+        assertThat(FactGuard.numberSaid("1990-01-01", " The 12th of March, 2005.", true)).isFalse();
+        assertThat(FactGuard.spokenDigits("Triple seven, ninety, 12")).isEqualTo("7779012");
+    }
+
+    @Test
     void factsNobodyGaveAreCaught() {
         String heard = "Short sentences (under 20 words). Your EMI amount is 5,000 rupees, due Friday 3 October 2026.";
         assertThat(FactGuard.unheard("Your visit is on Thursday, 20th April.", heard)).containsExactly("thursday", "april");
@@ -666,6 +721,17 @@ class AiBrainIntegrationTest {
                     : "<tool_call>\n{\"name\": \"log_call_outcome\", \"arguments\": {\"outcome_code\": \"ACKNOWLEDGED\"}}\n</tool_call>");
             return;
         }
+        if (lastCaller.contains("Deepa Iyer here")) {
+            // Makes up a roll number the caller never said (NEET test calls, 7 Dec); asks for it once the CRM refuses it.
+            String last = String.valueOf(lastMsg.get("content"));
+            answer(ex, !"tool".equals(lastMsg.get("role")) ? verify("123456")
+                    : last.contains("has not said") ? "Could I have your roll number, please?" : "Thank you.");
+            return;
+        }
+        if (lastCaller.contains("roll number is 464481")) {
+            answer(ex, !"tool".equals(lastMsg.get("role")) ? verify("464481") : "Thank you, that's verified.");
+            return;
+        }
         if (lastCaller.contains("Hello? Hello?")) {
             answer(ex, "Sorry, could you say that again?");
             return;
@@ -714,6 +780,11 @@ class AiBrainIntegrationTest {
                 "content", "<tool_call>\n{\"name\": \"search_faq\", \"arguments\": {\"query\": \"opening hours\"}}\n</tool_call>"))))));
     }
 
+    private static String verify(String roll) {
+        return "<tool_call>\n{\"name\": \"verify_identity\", \"arguments\": {\"full_name\": \"Deepa Iyer\", "
+                + "\"answers\": {\"brain_roll\": \"" + roll + "\"}}}\n</tool_call>";
+    }
+
     private static String handoff(String reason) {
         return "<tool_call>\n{\"name\": \"request_human_handoff\", \"arguments\": {\"reason_code\": \"" + reason
                 + "\", \"summary\": \"Asked for a person.\"}}\n</tool_call>";
@@ -751,6 +822,25 @@ class AiBrainIntegrationTest {
         String phone = "9" + String.format("%09d", SEQ.incrementAndGet());
         MvcResult r = mvc.perform(auth(post("/api/contacts"), token).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"fullName\":\"Harish Kumar\",\"phone\":\"" + phone + "\",\"fields\":{\"brain_private\":\"1234\"}}"))
+                .andExpect(status().isCreated()).andReturn();
+        long contact = ((Number) JsonPath.read(r.getResponse().getContentAsString(), "$.id")).longValue();
+        return JsonPath.read(mvc.perform(auth(post("/api/voice/test-calls"), token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"contactId\":" + contact + ",\"scriptName\":\"Payment reminder\",\"brain\":\"LOCAL\"}"))
+                .andExpect(jsonPath("$.callId").exists()).andReturn().getResponse().getContentAsString(), "$.callId");
+    }
+
+    /** A test call to Deepa Iyer, whose roll number 464481 is on file for the identity check. */
+    private String rollCall(String token) throws Exception {
+        if (!rollField) {
+            mvc.perform(auth(post("/api/fields"), token).contentType(MediaType.APPLICATION_JSON).content(
+                            "{\"label\":\"Brain Roll\",\"fieldType\":\"TEXT\",\"agentAccess\":\"NONE\","
+                                    + "\"verifyWith\":true,\"sortOrder\":11,\"active\":true}"))
+                    .andExpect(status().isCreated());
+            rollField = true;
+        }
+        String phone = "9" + String.format("%09d", SEQ.incrementAndGet());
+        MvcResult r = mvc.perform(auth(post("/api/contacts"), token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"Deepa Iyer\",\"phone\":\"" + phone + "\",\"fields\":{\"brain_roll\":\"464481\"}}"))
                 .andExpect(status().isCreated()).andReturn();
         long contact = ((Number) JsonPath.read(r.getResponse().getContentAsString(), "$.id")).longValue();
         return JsonPath.read(mvc.perform(auth(post("/api/voice/test-calls"), token).contentType(MediaType.APPLICATION_JSON)

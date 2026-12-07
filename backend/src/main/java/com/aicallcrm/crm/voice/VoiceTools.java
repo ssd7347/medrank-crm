@@ -213,6 +213,21 @@ public class VoiceTools {
         return ToolResult.ok(data, "That did not match our records. Could you check and tell me again?");
     }
 
+    /**
+     * The label of the first identity answer in a verify_identity call whose number the caller never said in
+     * {@code callerWords} (FactGuard.numberSaid), or null when every answer was heard.
+     */
+    String unheardAnswer(Map<String, Object> args, String callerWords) {
+        Map<String, String> answers = answers(args == null ? Map.of() : args);
+        for (FieldDefinition f : facts.verificationFields()) {
+            String given = said(f, answers);
+            if (given != null && !FactGuard.numberSaid(given, callerWords, f.getFieldType() == FieldDefinition.Type.DATE)) {
+                return f.getLabel();
+            }
+        }
+        return null;
+    }
+
     private static String said(FieldDefinition f, Map<String, String> answers) {
         return answers.getOrDefault(f.getFieldKey(), answers.get(f.getLabel().toLowerCase(Locale.ROOT)));
     }

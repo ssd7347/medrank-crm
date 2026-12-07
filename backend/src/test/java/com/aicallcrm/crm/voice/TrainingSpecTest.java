@@ -123,6 +123,9 @@ class TrainingSpecTest {
         spec.put("callback_withdrawn_not_before", CallerSignals.WITHDRAWN_NOT_BEFORE);
         spec.put("callback_asked_arg", CallerSignals.CALLBACK_ASKED);
         spec.put("max_name_asks", VoiceTools.MAX_NAME_ASKS);
+        // An identity answer the caller never said (FactGuard.numberSaid): sent back unchecked, twice at most.
+        spec.put("max_unheard_asks", LlmBrain.MAX_UNHEARD_ASKS);
+        spec.put("big_number_words", FactGuard.BIG_NUMBER_WORDS);
         spec.put("callback_desk_hours", List.of(DESK_OPEN.toString(), DESK_CLOSE.toString()));
         spec.put("callback_time_examples", callbackTimeExamples());
 

@@ -123,6 +123,42 @@ class SimTest(unittest.TestCase):
         self.assertEqual(callkit.settles_the_call("verify_identity", {"ok": True, "data": {"verified": False, "attempts_left": 2}}), None)
         self.assertEqual(callkit.settles_the_call("schedule_callback", {"ok": False}), None)
 
+    def test_a_made_up_identity_answer_spends_no_try(self):
+        # 7 Dec: the NEET test sent roll number "123456" for callers who had said no number, and each one spent a try.
+        # As LlmBrain: it is sent back unchecked, twice at most; the third is checked as before.
+        def agent(msgs, reminded):
+            last = msgs[-1]
+            if last["role"] == "tool":
+                if "has not said" in last["content"]:
+                    return say("Could I have your Customer ID, please?")
+                if '"attempts_left"' in last["content"]:
+                    return tool("log_call_outcome", outcome_code="ACKNOWLEDGED")
+                return say("Thank you, goodbye.")
+            return tool("verify_identity", full_name="Somebody Else", answers={"customer_id": "123456"})
+        rec, why = self.run_call(FakeModel(lambda m: "Yes, it's me.", agent), "Payment reminder", "confirm_attend", coach=False)
+        self.assertEqual(why, "")
+        results = [m["content"] for m in rec["messages"] if m["role"] == "tool" and m["name"] == "verify_identity"]
+        self.assertEqual(len(results), callkit.SPEC["max_unheard_asks"] + 1)
+        for r in results[:-1]:
+            self.assertIn('"error_code":"INVALID_ARGUMENT"', r)
+            self.assertIn("has not said their Customer ID", r)
+        self.assertIn('"attempts_left":2', results[-1])
+        self.assertEqual(rec["meta"]["crm_unheard_answers"], ["Customer ID"] * callkit.SPEC["max_unheard_asks"])
+        # Said by the caller, digits or words: checked at once.
+        rec, why = self.run_call(FakeModel(lambda m: "Yes, it's me. One two three, four five six.", agent), "Payment reminder",
+                                 "confirm_attend", coach=False)
+        results = [m["content"] for m in rec["messages"] if m["role"] == "tool" and m["name"] == "verify_identity"]
+        self.assertEqual(len(results), 1)
+        self.assertIn('"attempts_left":2', results[0])
+        self.assertNotIn("crm_unheard_answers", rec["meta"])
+
+    def test_the_round_reminder_caller_turns_down_the_counsellor_call(self):
+        # 7 Dec: the round script offers a counsellor's call-back; the confirming caller took it and the call failed.
+        brief = sim.brief_for(scenario("confirm_attend"), script("Counselling round reminder"))
+        self.assertIn("If they offer a call from a counsellor, say no thank you", brief)
+        self.assertEqual(sim.caller_version("confirm_attend"), 2)
+        self.assertIsNone(callkit.callback_asked("No thank you, I don't need a counsellor call."))
+
     def test_a_made_up_date_is_never_spoken_and_the_model_tries_again(self):
         def agent(msgs, reminded):
             if "PRIVATE NOTE" in msgs[0]["content"]:

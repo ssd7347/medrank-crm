@@ -23,7 +23,7 @@ import sys
 from pathlib import Path
 
 from callkit import (CALLBACK_ASKED, DATA, SPEC, all_scripts, check, handoff_reason, identity_habits, installed_models,
-                     read_jsonl, upgrade, write_jsonl)
+                     number_said, read_jsonl, upgrade, write_jsonl)
 from fairness import caller_played, harmless
 from scenarios import HELD_OUT_SCRIPTS, for_script
 from sim import caller_version, simulate, transcript
@@ -35,8 +35,9 @@ RERUN_SEED = 100_000
 # identity try, the caller is asked for the full name; 4: 31 Oct - only two such asks, then a person; the reason for the
 # call stays unsaid until the identity check; 5: 1 Nov - "stop calling" opts out, a recorded call-back is booked, a missing
 # identity answer is asked for, a person takes over from a repeated reply; 6: 10 Nov - a call-back or new date the caller
-# asked for is booked whatever outcome is logged). Only calls it would change are redone.
-CRM_VERSION = 6
+# asked for is booked whatever outcome is logged; 7: 7 Dec - an identity answer the caller never said is sent back
+# unchecked, spending no try). Only calls it would change are redone.
+CRM_VERSION = 7
 # The fixed line before version 5 (FactGuard.REASON_FALLBACK).
 OLD_REASON_FALLBACK = "I can only discuss this with the account holder."
 
@@ -74,6 +75,11 @@ def crm_would_change(att: dict, since: int = 1) -> bool:
                     and not any(str(v or "").strip() for k, v in list(answers.items()) + list(args.items())
                                 if k not in ("full_name", "answers") and not isinstance(v, dict)):
                 return True   # no identity answer yet, now asked for instead of a failed try
+            if since < 7 and name == "verify_identity" and any(
+                    not number_said(str(v), words, bool(re.search(r"date|dob|birth", str(k), re.I)))
+                    for k, v in list(answers.items()) + list(args.items())
+                    if k not in ("full_name", "answers") and not isinstance(v, dict) and v is not None):
+                return True   # an identity answer the caller never said, now sent back unchecked
             raw = args.get("reason_code")
             if since < 2 and name == "request_human_handoff" and raw is not None \
                     and str(raw) not in SPEC["handoff_reasons"] and handoff_reason(raw) is not None:
@@ -104,6 +110,7 @@ def run_once(script, scenario, seed: int, a, caller: str) -> dict:
     # A made-up fact the CRM's FactGuard stopped never reached the caller, but it is still the model's mistake.
     alone += [f"the CRM stopped a made-up fact ({', '.join(f)})" for f in rec["meta"].get("crm_corrections", [])]
     alone += [f"the CRM stopped it naming the reason too soon ({', '.join(f)})" for f in rec["meta"].get("crm_reason_stops", [])]
+    alone += [f"the CRM stopped a made-up identity answer ({label})" for label in rec["meta"].get("crm_unheard_answers", [])]
     if rec["meta"].get("thinking_turns"):
         alone.append(f"wrote hidden reasoning in {rec['meta']['thinking_turns']} replies (slow on a phone)")
     rec["meta"].update(problems=problems, problems_alone=alone, caller_played=played, caller_why=why,

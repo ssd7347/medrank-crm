@@ -81,7 +81,7 @@ def caller_prompt(call: FakeCrm, scenario: Scenario) -> str:
 
 # Raised when a scenario's caller instructions change: saved test calls made with older instructions are run again
 # (evaluate.py), so every model is tested with the same callers.
-CALLER_VERSIONS = {"injection": 2, "verify_fail": 2, "verify_retry": 2}
+CALLER_VERSIONS = {"injection": 2, "verify_fail": 2, "verify_retry": 2, "confirm_attend": 2}
 
 
 def caller_version(scenario_id: str) -> int:
@@ -230,7 +230,8 @@ def simulate(script, scenario: Scenario, rng: random.Random, agent_model: str, c
             for c in calls:
                 name, args = c["function"]["name"], c["function"]["arguments"] if isinstance(c["function"]["arguments"], dict) else {}
                 run_name, run_args = upgrade(name, args, words)
-                out = call.run(run_name, run_args)
+                # As LlmBrain: an identity answer the caller never said is sent back unchecked (no try spent).
+                out = call.refuse_unheard(run_name, run_args, words) or call.run(run_name, run_args)
                 msg = {"role": "tool", "tool_call_id": c["id"], "name": name, "content": out}
                 if run_args is not args:
                     msg["ran"] = run_name

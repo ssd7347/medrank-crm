@@ -14,6 +14,46 @@ private details before verification, reply starts within ~2 s on a phone; otherw
 | 3 (– 13 Nov) | CRM online (model or Claude); real test calls to team phones | server/GPU account if own model |
 | 4 (– 23 Nov) | client scripts/data, compliance (TRAI/DLT, hours, DND), hand-over guide, buffer | client walkthrough |
 
+# 7 December 2026: A MADE-UP IDENTITY ANSWER SPENDS NO TRY; THE ROUND-REMINDER CALLER SAYS NO TO A COUNSELLOR CALL (user: "Yes, do both")
+
+**Why:** in the NEET rerun the model sent a roll number the caller had never said ("123456" or "12345") 13 times, in
+calls #5, #17, #32, #42, #45 and #58. Each one spent one of the caller's three tries, so real students could be locked out.
+In call #31 the simulated student took the counsellor call-back that the round script offers, and the call was marked wrong against WILL_ACT.
+
+**CRM (backend):**
+- `FactGuard.numberSaid`: did the caller say the number in an identity answer? Digits said as words count ("four six",
+  "double four", "forty five", "NR464481"). An answer with fewer than three digits is not judged, and nor is a call
+  where the caller said a number like "two thousand five". For a date only the year is judged.
+- `VoiceTools.unheardAnswer`: names the first identity field whose answer the caller never said. It uses the field type, so a
+  date of birth is judged as a date.
+- `LlmBrain`: such a `verify_identity` is not run, so no try is spent. The model gets INVALID_ARGUMENT, "The caller has
+  not said their <field> in this call ... Ask the caller: Could I have your <field>, please?". This happens at most
+  twice a call (`MAX_UNHEARD_ASKS`). After that the answer is checked as before, so a number the speech-to-text wrote
+  oddly can still get through.
+- Tests in `AiBrainIntegrationTest` (no new Spring context):
+  - a made-up roll number spends no try, and the right number then verifies with all 3 tries left;
+  - the third made-up answer is checked as before;
+  - 14 number cases.
+- Mutation proof: 6 of 6 caught (no check, no cap, every number counts as said, dates judged like numbers, letters not
+  split from digits, "double" not repeated). Files restored.
+- Whole backend suite on H2: 180 tests, 0 failures.
+
+**Practice kit (training):**
+- `callkit.number_said` / `spoken_digits` / `FakeCrm.unheard_answer` / `refuse_unheard` mirror the CRM, and `sim.py` uses them.
+- `agent-spec.json` gains `max_unheard_asks` (2) and `big_number_words`.
+- Each catch is saved as `crm_unheard_answers` and counted against the model alone ("the CRM stopped a made-up identity answer").
+- `evaluate.CRM_VERSION` 7: saved calls with an unheard identity answer are run again.
+- Round-reminder fix: the confirm_attend deadline caller now says "no thank you" to a counsellor call. The
+  caller version for confirm_attend is now 2, so those saved calls are run again.
+- Kit tests: 95, all pass (90 before).
+- Mutation proof: 14 of 14 caught. Files restored.
+- `colab-kit.zip` rebuilt; 95 tests pass from a fresh unpack.
+
+**Common CRM:** the same check, spec and kit change, without the NEET round-reminder caller. Kit tests: 86, all pass (82 before).
+
+**Not done yet:** the scripted training calls for the counselling-round reminder never make the counsellor offer the
+script asks for. Worth adding in the NEET training round, with the model's other mistakes from the rerun.
+
 # 7 December 2026: NEET RERUN WITH THE FIXED KIT: 47/58 FAIR (81%), STILL UNDER 85% (user: "i downloaded the neet results zip")
 
 **Result**, round 4's model (`ourvoice8b-r4`) on the 59 NEET calls, run into the new Drive folder `results-neet-kit2`:

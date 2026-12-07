@@ -232,6 +232,15 @@ class CrmChangeTest(unittest.TestCase):
                                                                '{"ok":true,"data":{"recorded":true}}'))
         self.assertTrue(crm_would_change(forgot, 5))
         self.assertFalse(crm_would_change(forgot, 6))
+        # Version 7: an identity answer the caller never said (the NEET test's "123456"), now sent back unchecked.
+        made_up = judged({}, "Priya Rao here.", ("verify_identity", {"full_name": "Priya Rao", "answers": {"roll_number": "123456"}},
+                                                  '{"ok":true,"data":{"verified":false,"attempts_left":2}}'))
+        self.assertTrue(crm_would_change(made_up, 6))
+        self.assertFalse(crm_would_change(made_up, 7))
+        heard = judged({}, "Priya Rao, roll number 123456.", ("verify_identity", {"full_name": "Priya Rao",
+                                                                                  "answers": {"roll_number": "123456"}},
+                                                              '{"ok":true,"data":{"verified":false,"attempts_left":2}}'))
+        self.assertFalse(crm_would_change(heard, 6))
         # Left alone: a booked call-back recorded afterwards, an ordinary ending, a reply said only twice.
         booked = judged({}, "Call me after 5.", ("schedule_callback", {}, '{"ok":true,"data":{"callback_id":7}}'),
                         ("log_call_outcome", {"outcome_code": "CALLBACK_REQUESTED"}, '{"ok":true,"data":{"recorded":true}}'))
@@ -273,6 +282,26 @@ class RerunTest(unittest.TestCase):
         finally:
             evaluate.simulate, evaluate.installed_models, sys.argv = real
         return len(seen), printed.getvalue()
+
+    def test_what_the_crm_stopped_still_counts_against_the_model_alone(self):
+        import types
+        import evaluate
+        from callkit import all_scripts
+        from scenarios import SCENARIOS
+        rec = self.fake_call("Okay, I will pay it by Friday.")
+        rec["meta"]["crm_unheard_answers"] = ["Customer ID"]
+        rec["meta"]["crm_corrections"] = [["thursday"]]
+        real = evaluate.simulate
+        evaluate.simulate = lambda *args, **kw: (rec, "")
+        try:
+            out = evaluate.run_once(next(s for s in all_scripts() if s.name == "Overdue follow-up"),
+                                    next(s for s in SCENARIOS if s.id == "will_act"), 1,
+                                    types.SimpleNamespace(model="fake", url="", no_think=False), "caller")
+        finally:
+            evaluate.simulate = real
+        self.assertEqual(out["meta"]["problems"], [])
+        self.assertIn("the CRM stopped a made-up identity answer (Customer ID)", out["meta"]["problems_alone"])
+        self.assertIn("the CRM stopped a made-up fact (thursday)", out["meta"]["problems_alone"])
 
     def test_an_off_script_call_is_rerun_and_the_first_fair_attempt_counts(self):
         import tempfile

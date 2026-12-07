@@ -43,6 +43,8 @@ public class LlmBrain {
     static final Set<String> NOT_OFFERED = Set.of("get_call_context");
     /** A caller cannot follow more than this in one go; a longer reply is cut down before it is spoken. */
     static final int MAX_SENTENCES = 3;
+    /** How many times in one call an identity answer the caller never said is sent back to the model unchecked. */
+    static final int MAX_UNHEARD_ASKS = 2;
     /** The space after a sentence; "Dr. Rao" and the like are not sentence ends. */
     private static final Pattern SENTENCE_END = Pattern.compile("(?<!\\b(?:Dr|Mr|Mrs|Ms|St)\\.)(?<=[.!?])\\s+(?=\\S)");
     private static final Pattern GOODBYE = Pattern.compile("\\b(good\\s?bye|bye)\\b", Pattern.CASE_INSENSITIVE);
@@ -71,6 +73,8 @@ public class LlmBrain {
         boolean reasonHidden;
         /** The words the agent may use before that check: the opening line and the identity questions. */
         String mayMention = "";
+        /** How often an identity answer the caller never said was sent back unchecked (at most MAX_UNHEARD_ASKS). */
+        int unheardAsked;
 
         Session(ConversationBrain.Kind kind, LlmClient client, String system) {
             this.kind = kind;
@@ -280,7 +284,20 @@ public class LlmBrain {
                                     c.arguments().containsKey(CallerSignals.CALLBACK_ASKED) ? "with a call-back"
                                             : c.arguments().getOrDefault("reason_code", ""), asked.name());
                         }
-                        ToolResult res = executor.execute(callId, c.name(), c.arguments());
+                        // An identity answer the caller never said is not checked, so it spends none of their tries
+                        // (FactGuard.numberSaid); twice at most, so a number the speech-to-text wrote oddly still gets through.
+                        String unheard = "verify_identity".equals(c.name()) && s.unheardAsked < MAX_UNHEARD_ASKS
+                                ? tools.unheardAnswer(c.arguments(), callerWords) : null;
+                        ToolResult res;
+                        if (unheard != null) {
+                            s.unheardAsked++;
+                            log.info("Call {}: the model sent a {} the caller never said; it was not checked", callId, unheard);
+                            res = ToolResult.error(ToolResult.INVALID_ARGUMENT, "The caller has not said their " + unheard
+                                    + " in this call, so nothing was checked. Never guess it. Ask the caller: Could I have your "
+                                    + unheard + ", please?");
+                        } else {
+                            res = executor.execute(callId, c.name(), c.arguments());
+                        }
                         out.add(Line.tool(c.name(), res.status(), res.ok() ? null : res.errorMessage()));
                         s.history.add(Message.toolResult(c.id(), json(res)));
                         if (res.ok() && CLOSING_TOOLS.contains(c.name())) {
