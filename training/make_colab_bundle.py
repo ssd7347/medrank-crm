@@ -649,8 +649,10 @@ get_ipython().system(f'python make_modelfile.py "{{gguf}}" --base qwen3:4b-instr
 def notebook_neet() -> dict:
     """1 Dec 2026: round 4's model (the one chosen for live calls) on MedRank's NEET calls, which no model was trained
     on: every situation of the five NEET scripts once (59 calls). Nothing is trained."""
-    results = f"{KEEP8_R4}/results-neet"
-    log = f"{results}/eval-{NAME8_R4}-neet_counselling.log"
+    # A new folder for the rerun with the kit fixed on 4 Dec: evaluate.py carries on from the calls already saved in
+    # its folder, so the first run's folder ("results-neet", 59 calls) would hand back the old calls and the old score.
+    results = f"{KEEP8_R4}/results-neet-kit2"
+    log =f"{results}/eval-{NAME8_R4}-neet_counselling.log"
     setup = notebook_retest()["cells"][1:7]
     # The GPU check, Google Drive and loading round 4's model, as in the retest notebook.
     assert [c["source"][0][:5] for c in setup if c["cell_type"] == "markdown"] == ["## 1.", "## 2.", "## 3."], setup
@@ -659,7 +661,7 @@ def notebook_neet() -> dict:
 
 Nothing is trained, so this needs only about **20 minutes** of GPU: 59 calls, every situation of the five NEET scripts
 (enquiry follow-up, counselling round, documents, fee, reporting), each with a simulated student. Every finished call
-is saved in Google Drive.
+is saved in Google Drive, in a new folder `results-neet-kit2`. The first run's folder `results-neet` is kept as it is.
 
 1. **Runtime → Change runtime type → T4 GPU**, then **Save**.
 2. Upload the new **colab-kit.zip** in the Files panel on the left (folder icon). The old one will not work.
