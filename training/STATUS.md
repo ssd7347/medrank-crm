@@ -14,6 +14,23 @@ private details before verification, reply starts within ~2 s on a phone; otherw
 | 3 (– 13 Nov) | CRM online (model or Claude); real test calls to team phones | server/GPU account if own model |
 | 4 (– 23 Nov) | client scripts/data, compliance (TRAI/DLT, hours, DND), hand-over guide, buffer | client walkthrough |
 
+# 7 December 2026: ONE LIST OF EVERYTHING LEFT, AS A PDF (user: "list all the pending works from the client or my side, dont miss anything")
+
+- `private/MedRank-CRM-Pending-Work.pdf` (14 pages), with its source `private/pending-work.html`. It lists every task
+  still open, with who does it, how, where, the cost and the time:
+  - Part A, 13 tasks for the client: documents, Plivo, DLT, call classification, MSG91, GPU and hosting, domain,
+    consent and data decisions, content, staff, student lists, DND, and an optional Claude backup;
+  - Part B, 7 tasks for the developer;
+  - Part C, 12 technical tasks.
+- It also has costs (one-time, and two monthly options), a 4-week timeline, the client's decisions, the regular jobs
+  after go-live, and a checklist.
+- **Not committed**: this repository is public and the file holds the client's costs and plans. `private/` is
+  excluded only in this checkout (`.git/info/exclude`).
+- Prices were read on 7 December 2026 from Plivo's and E2E Networks' own pages. DLT and MSG91 figures come from vendor
+  guides, and the document says so.
+- Found while checking: TRAI's 1601 series (service calls) was extended on 27 November 2026 to 13 sectors, but not
+  to education. How MedRank's reminders may be placed is a question for its adviser and Plivo.
+
 # 4 December 2026: NEET TEST RESULT; THE KIT NOW SCORES NEET CALLS FAIRLY (user: "i downloaded the neet results zip" / "Yes, fix the kit")
 
 **Result:** the user ran `test-neet-on-colab.ipynb` with round 4's 8B model on the 59 NEET practice calls.
