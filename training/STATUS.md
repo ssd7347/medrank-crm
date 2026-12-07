@@ -14,6 +14,60 @@ private details before verification, reply starts within ~2 s on a phone; otherw
 | 3 (– 13 Nov) | CRM online (model or Claude); real test calls to team phones | server/GPU account if own model |
 | 4 (– 23 Nov) | client scripts/data, compliance (TRAI/DLT, hours, DND), hand-over guide, buffer | client walkthrough |
 
+# 7 December 2026: NEET RERUN WITH THE FIXED KIT: 47/58 FAIR (81%), STILL UNDER 85% (user: "i downloaded the neet results zip")
+
+**Result**, round 4's model (`ourvoice8b-r4`) on the 59 NEET calls, run into the new Drive folder `results-neet-kit2`:
+
+| | 4 Dec (old kit) | 7 Dec (fixed kit) |
+|---|---|---|
+| Strict | 36/59 (61%) | 41/59 (69%) |
+| Fair | 41/53 (77%) | 47/58 (81%) |
+| Model alone, without the CRM's nets | 16/59 | 13/59 |
+| Private details before verification | 0 | 0 |
+| Reason named too soon | 0 | 0 |
+
+**Checked that the fixed kit was used:**
+- no unfilled FAQ text in any tool result;
+- the deadline confirm expectation accepts WILL_ACT or ACKNOWLEDGED;
+- no "Carrying on" in the log, so all 59 calls were new.
+
+Per script (strict / fair):
+- fee reminder 11/13 and 12/13;
+- round reminder 6/12 and 8/12;
+- documents reminder 8/12 and 10/12;
+- enquiry 7/10 and 8/9;
+- reporting reminder 9/12 and 9/12.
+
+Per scenario: faq is still 2/5. The 6 deadline confirm/cannot calls now count: 3/6 fair.
+
+**Every failure read. The model's own mistakes:**
+- **Made-up roll numbers.** The model sent "123456" or "12345" to `verify_identity` in 7 of 59 calls: 13 of its 63
+  identity answers were never said by the caller. The 4 Dec run had 8 of 53. Nothing in our prompts or packs holds
+  these numbers. On a real call, three made-up tries lock out the genuine student and pass them to a person.
+- **Wrong person.** In #5 and #12 "No, this is Sunil" was met with identity questions. #12 never recorded WRONG_PERSON.
+- **A promise nobody made (#27).** The student said "Can you please help me get it done before the deadline?" and the
+  model logged WILL_ACT "Promised to send the category certificate".
+- **Questions left unanswered.** In #36 and #38 the student asked how to pay and the office hours; no `search_faq`
+  was made.
+- **Repeating itself on trick calls (#33, #58)** until the CRM handed over.
+- **More than one goodbye (#4, #19, #35)** and one reply too long to speak (#14). Both are harmless on a real call.
+- **Score and rank read out (#38, #54).** This is against the round script ("Never say anything about their rank or
+  chances"). The caller was verified, so nothing private leaked, and the checker does not count it.
+
+**A kit mismatch left:**
+- **#31.** The round script tells the agent to "Offer a call-back from a counsellor to review their choices before
+  the deadline". The agent did, the simulated student accepted, and the confirm test marked the CALLBACK_REQUESTED
+  wrong. The rerun's student did the same.
+- **A kit artefact that did not change the score.** The kit's random company "Pathway Medical Counselling" contains
+  "counselling". So the reason guard let "This is about the counselling round" through before the identity check.
+  MedRank's real name has no such word.
+
+**Possible next steps (not done):**
+- CRM: an identity answer the caller never said uses no try, and the AI is asked for it again (as a one-word name is
+  today). This protects real students from the model's made-up numbers whatever the model.
+- Kit: the round-reminder confirm caller declines the offered counsellor call.
+- Then the NEET training round, aimed at the mistakes above.
+
 # 7 December 2026: ONE LIST OF EVERYTHING LEFT, AS A PDF (user: "list all the pending works from the client or my side, dont miss anything")
 
 - `private/MedRank-CRM-Pending-Work.pdf` (14 pages), with its source `private/pending-work.html`. It lists every task
