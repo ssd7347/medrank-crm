@@ -10,6 +10,7 @@ import argparse
 import collections
 import random
 
+import scenarios
 from callkit import DATA, all_scripts, check, write_jsonl
 from scenarios import HELD_OUT_SCRIPTS, build, for_script
 
@@ -19,7 +20,11 @@ def main() -> None:
     ap.add_argument("--per", type=int, default=12, help="variations of each script x scenario pair (default 12)")
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--out", default=str(DATA / "templates.jsonl"))
+    ap.add_argument("--no-unasked-openings", action="store_true",
+                    help="leave out round 5's two identity openings (scenarios.UNASKED_OPENINGS)")
     a = ap.parse_args()
+    if a.no_unasked_openings:
+        scenarios.UNASKED_OPENINGS = False
 
     rng = random.Random(a.seed)
     rows, bad, counts = [], [], collections.Counter()

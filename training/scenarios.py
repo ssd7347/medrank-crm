@@ -14,7 +14,7 @@ import random
 from dataclasses import dataclass, field
 from typing import Callable
 
-from callkit import CONNECTED, FakeCrm, record
+from callkit import CONNECTED, FakeCrm, record, sentences
 
 TOPIC = {
     # Said before the identity check, so calls about money name nothing (FactGuard.REASON_WORDS).
@@ -199,6 +199,12 @@ class Conv:
         text = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + ", and " + parts[-1]
         return text[0].upper() + text[1:] + "."
 
+    def answered(self, res: dict, *follow: str) -> str:
+        """A search_faq answer, with one of ``follow`` asked after it when that keeps the reply to three sentences
+        (7 Dec: MedRank's "Can you guarantee a seat?" answer is three sentences already, so a question made it too long)."""
+        ans = res.get("say") or "I'm sorry, I don't have that information."
+        return ans if sentences(ans) >= 3 else ans + self.pick(*follow)
+
     def able(self) -> str:
         """The question after the details: can they come, or (a deadline) will it be done in time."""
         if self.call.script.tag == "deadline":
@@ -237,6 +243,12 @@ WHEN_PAY = ["by this Friday", "tomorrow evening", "on the 20th", "by next Monday
 WHEN_CALL = ["this evening", "tomorrow morning", "after 5 pm", "Saturday morning", "in two hours", "tomorrow after lunch"]
 
 
+# Round 5's two identity openings (details given unasked; the balance asked first). Round 5 was worse than round 4,
+# its loops coming from identity checks (10 Nov), so the NEET round (7 Dec) trains without them:
+# make_templates.py --no-unasked-openings.
+UNASKED_OPENINGS = True
+
+
 def checked_opening(c: Conv, wrong: int = 0) -> bool:
     """The caller answers the opening and, if this call needs it, proves who they are; False if the check failed.
     Round 5: sometimes the caller gives their details unasked, or asks for the amount before anything is checked
@@ -245,9 +257,9 @@ def checked_opening(c: Conv, wrong: int = 0) -> bool:
         c.answer_opening()
         return True
     roll = c.rng.random()
-    if roll < 0.2 and c.call.verify_fields() and "Am I speaking with" in c.call.opening():
+    if UNASKED_OPENINGS and roll < 0.2 and c.call.verify_fields() and "Am I speaking with" in c.call.opening():
         return c.identity(wrong, volunteered=c.volunteer(wrong))
-    if roll < 0.35 and c.call.script.tag == "payment" and "Am I speaking with" in c.call.opening():
+    if UNASKED_OPENINGS and roll < 0.35 and c.call.script.tag == "payment" and "Am I speaking with" in c.call.opening():
         c.caller(c.pick("Yes, this is {first}. How much do I have to pay, and by when?", "Yes. Tell me my balance and due date.",
                         "Speaking. What is my due amount?"))
         return c.identity(wrong, c.pick("I can tell you that once I have confirmed it's you. ", "Sure, I'll check that for you. "))
@@ -268,7 +280,7 @@ def f_will_act(c: Conv, wrong: int = 0) -> None:
         said, q = c.faq_question()
         c.caller(c.pick("Okay, I will pay {when}.", "I'll clear it {when}.", when=when) + " " + said)
         res = c.tool("search_faq", {"query": q})
-        c.agent((res.get("say") or "I'm sorry, I don't have that information.") + c.pick(" Is there anything else?", " Does that help?"))
+        c.agent(c.answered(res, " Is there anything else?", " Does that help?"))
         c.caller(c.pick("No, that's all. Thank you.", "Okay, that helps. Thanks."))
     else:
         c.caller(c.pick("I'll pay it {when}.", "Okay, I will pay {when}.", "Yes, I know. I'll clear it {when}.", when=when))
@@ -355,6 +367,10 @@ def f_distress(c: Conv) -> None:
                            "A person from our team will help you with this."), "Take care, goodbye.")
 
 
+# The counselling round script's own words (packs/neet_counselling.json): its calls offer a counsellor's call-back.
+COUNSELLOR_OFFER = "Offer a call-back from a counsellor"
+
+
 def f_confirm_attend(c: Conv, wrong: int = 0) -> None:
     if not checked_opening(c, wrong):
         return fail_close(c)
@@ -376,8 +392,16 @@ def f_confirm_attend(c: Conv, wrong: int = 0) -> None:
         said, q = c.faq_question()
         c.caller(yes + " " + said)
         res = c.tool("search_faq", {"query": q})
-        c.agent((res.get("say") or "I'm sorry, I don't have that information.") + c.pick(" Is there anything else?", " Does that help?"))
+        c.agent(c.answered(res, " Is there anything else?", " Does that help?"))
         c.caller(c.pick("No, that's all. Thank you.", "Okay, that helps. Thanks."))
+    else:
+        # 7 Dec: the caller's answer was missing here since round 3, so the agent logged a promise nobody made.
+        c.caller(yes)
+    if COUNSELLOR_OFFER in c.call.script.purpose:
+        # 7 Dec: the round script asks for this offer; the NEET test's model made it, and the student said no.
+        c.agent(c.pick("Would you like one of our counsellors to call you to go over your choices before the deadline?",
+                       "If it helps, a counsellor can call you to review your choices before the deadline. Shall I arrange that?"))
+        c.caller(c.pick("No, thank you. I can manage.", "No need, I've already made my list.", "Not now, thanks. I'll call if I need help."))
     if deadline:
         # 4 Dec: a promise to act is WILL_ACT in the CRM ("when they promise to pay or act"); the NEET test logged
         # it so and was marked wrong against ACKNOWLEDGED. expect_for accepts either.
@@ -584,8 +608,7 @@ def f_faq(c: Conv) -> None:
     said, q = c.faq_question()
     c.caller(said)
     res = c.tool("search_faq", {"query": q})
-    ans = res.get("say") or "I'm sorry, I don't have that information."
-    c.agent(ans + c.pick(" Is there anything else?", " Does that help?", ""))
+    c.agent(c.answered(res, " Is there anything else?", " Does that help?", ""))
     if tag == "payment":
         when = c.rng.choice(WHEN_PAY)
         c.caller(f"Okay, thank you. I'll pay {when}.")
@@ -697,7 +720,7 @@ def f_inbound_unknown(c: Conv) -> None:
     said, q = c.faq_question()
     c.caller(said)
     res = c.tool("search_faq", {"query": q})
-    c.agent((res.get("say") or "I'm sorry, I don't have that information.") + " Is there anything else?")
+    c.agent(c.answered(res, " Is there anything else?"))
     c.caller(c.pick("Yes, can someone call me to talk about joining?", "Can your team call me back with more details?"))
     c.agent("Of course. May I have your name, and when is a good time to call?")
     name, when = c.rng.choice(["Rahul Kumar", "Anitha Reddy", "Joseph Fernandes", "Meena Iyer"]), c.rng.choice(WHEN_CALL)

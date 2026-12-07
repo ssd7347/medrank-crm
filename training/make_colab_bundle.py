@@ -253,12 +253,13 @@ NEED8_GB = 3.0              # checkpoints (~1 GB each, two kept) and the adapter
 
 
 def notebook_8b(keep: str = KEEP8, name: str = NAME8, per: int = PER, label: str = f"Round {ROUND} data",
-                hours: str = "~2 h", total: str = "4 hours", extra: list | None = None, seed: int | None = None) -> dict:
+                hours: str = "~2 h", total: str = "4 hours", extra: list | None = None, seed: int | None = None,
+                template_args: str = "", spare_folders: str = "ourvoice-training-8b-r3", steps: str = "60–80") -> dict:
     # A seed of its own gives test callers nobody has read (seeds 2026, 7 and 11 were read to make fixes).
     results = f"{keep}/results" if seed is None else f"{keep}/results-seed{seed}"
     seed_arg = "" if seed is None else f" --seed {seed}"
     # Round 3's 8B was replaced by round 4's, which round 5 is compared with: only round 3's folder may go.
-    spare = (", and the folder ourvoice-training-8b-r3 (never ourvoice-training-8b-r4)"
+    spare = (f", and the folder {spare_folders} (never ourvoice-training-8b-r4)"
              if keep not in (KEEP8, KEEP8_R4) else "")
     test_intro = ("60 calls (the first 30 are the earlier test)" if seed is None else
                   f"60 calls with **callers nobody has read** (seed {seed}), so the score is an honest one")
@@ -311,7 +312,7 @@ if free_gb < {NEED8_GB}:
         md("## 4. Make the training data and check it in the 8B model's own format (about 2 minutes)\nThe last line must say **0 with problems**."),
         code(f"""
 {here}
-!python make_templates.py --per {per} | head -1
+!python make_templates.py --per {per}{template_args} | head -1
 !python build_dataset.py | head -1
 !python check_chat_format.py --base {BASE8} > check8.log 2>&1; tail -3 check8.log
 """),
@@ -319,7 +320,7 @@ if free_gb < {NEED8_GB}:
 ## 5. Train ({hours}), then build the model file (30–45 minutes)
 
 Progress is saved to Google Drive every 10 steps. The first lines must show the 8B model loading and a step count
-of about 60–80. If it stops with **out of memory**, send a screenshot.
+of about {steps}. If it stops with **out of memory**, send a screenshot.
 """),
         code(f"""
 {here}
@@ -684,6 +685,89 @@ is saved in Google Drive, in a new folder `results-neet-kit2`. The first run's f
             "nbformat": 4, "nbformat_minor": 0}
 
 
+# The NEET round (7 Dec): round 4's recipe (templates --per 4 and the 287 model-written calls), now with MedRank's
+# five NEET scripts, the template fixes found that day, and without round 5's two identity openings (round 5 was worse
+# than round 4, its loops coming from identity checks). Tested on NEET callers nobody has read (seed 31), with round
+# 4's model on the same callers, so the two are compared on equal terms.
+KEEP8_NEET = "/content/drive/MyDrive/ourvoice-training-8b-neet"
+NAME8_NEET = "ourvoice8b-neet"
+SEED_NEET = 31
+
+
+def notebook_neet_round(hours: str, total: str) -> dict:
+    nb = notebook_8b(KEEP8_NEET, NAME8_NEET, PER_R4, "Round 4's data plus MedRank's five NEET scripts, with the 7 Dec "
+                     "template fixes", hours, total, template_args=" --no-unasked-openings",
+                     spare_folders="ourvoice-training-8b-r3 or ourvoice-training-8b-r5", steps="90")
+    cells = nb["cells"]
+    cut = next(i for i, c in enumerate(cells) if c["cell_type"] == "markdown" and c["source"][0].startswith("## 8."))
+    new = f"{KEEP8_NEET}/results-neet-seed{SEED_NEET}"
+    old = f"{KEEP8_R4}/results-neet-seed{SEED_NEET}"
+    general = f"{KEEP8_NEET}/results-seed{SEED_NEET}"
+    neet = f"--industry neet_counselling --seed {SEED_NEET} --show"
+    intro = md(f"""
+# The NEET round: train the 8B model with MedRank's calls, then test it
+
+Round 4's data plus MedRank's five NEET scripts, on **Qwen3-8B** (Apache 2.0). About **{total}** in all: training
+{hours}, building the model file ~30–45 min, then 59 NEET calls with the new model and the same 59 with round 4's
+model (~25 min each). It can be spread over several sessions: **everything slow is saved to Google Drive**
+(`{KEEP8_NEET}`): training progress every 10 steps, the trained adapter, every finished test call, and the model
+file when Drive has room. Round 4's model file is only read; its NEET results go into a new folder beside it.
+
+1. **Runtime → Change runtime type → T4 GPU**, then **Save**.
+2. Upload the new **colab-kit.zip** in the Files panel on the left (folder icon). The old one will not work.
+3. Run the cells **in order, one at a time**. Keep this tab open; click in it now and then.
+
+**After a disconnect:** reconnect, upload colab-kit.zip again and run the cells from the top. Training and the tests
+carry on where they stopped; cell 5 skips finished training and only rebuilds the model file if it was not saved.
+""")
+    assert cells[0]["source"][0].startswith("# Train the 8B model"), cells[0]
+    nb["cells"] = [intro] + cells[1:cut] + [
+        md(f"""
+## 8. The 59 NEET calls with the new model (about 25 minutes)
+
+Every situation of MedRank's five scripts, with **students nobody has read** (seed {SEED_NEET}), so the score is an
+honest one. Every finished call is saved in Google Drive (`{new}`); after a disconnect, run cells 1, 2, 6 and this
+one and it carries on. The spinner runs with nothing printed until the end. Send a screenshot of the score.
+"""),
+        code(f"""
+%cd {KIT}
+!mkdir -p {new}
+!python -u evaluate.py --model {NAME8_NEET} {neet} --out-dir {new} >> {new}/eval-{NAME8_NEET}.log 2>&1; tail -30 {new}/eval-{NAME8_NEET}.log
+"""),
+        md(f"""
+## 9. Round 4's model on the same students (about 25 minutes)
+
+The fair comparison: round 4's model (`{KEEP8_R4}`, the one chosen so far) meets the same students under the same
+CRM. Nothing is trained. After a disconnect, run cells 1, 2, 6 and this one: finished calls are not run again.
+"""),
+        code(f"""
+%cd {KIT}
+import glob
+gguf = sorted(glob.glob("{KEEP8_R4}/*.gguf"))[0]
+get_ipython().system(f'python make_modelfile.py "{{gguf}}" --base qwen3:4b-instruct --name {NAME8_R4} --create 2>&1 | tail -2')
+!mkdir -p {old}
+!python -u evaluate.py --model {NAME8_R4} {neet} --out-dir {old} >> {old}/eval-{NAME8_R4}.log 2>&1; tail -30 {old}/eval-{NAME8_R4}.log
+"""),
+        md("## 10. Download the results\nRefresh the Files panel, right-click **neet-round.zip** → **Download** (small), and tell Claude."),
+        code(f"""
+!rm -f /content/neet-round.zip; zip -q -j /content/neet-round.zip {new}/eval-* {old}/eval-* && ls -l /content/neet-round.zip
+"""),
+        md(f"""
+## 11. Optional, if there is time: the 60 calls of the other packs (about 1 hour)
+
+Checks the NEET training did not make the other packs worse (seed {SEED_NEET}, callers nobody has read). Not needed
+for MedRank. Then right-click **general-check.zip** → **Download**.
+"""),
+        code(f"""
+%cd {KIT}
+!mkdir -p {general}
+!python -u evaluate.py --model {NAME8_NEET} --seed {SEED_NEET} --out-dir {general} >> {general}/eval-{NAME8_NEET}.log 2>&1; tail -26 {general}/eval-{NAME8_NEET}.log
+!rm -f /content/general-check.zip; zip -q -j /content/general-check.zip {general}/eval-* && ls -l /content/general-check.zip
+"""),
+    ]
+    return nb
+
+
 def main() -> None:
     OUT.mkdir(exist_ok=True)
     zpath = OUT / "colab-kit.zip"
@@ -700,7 +784,9 @@ def main() -> None:
                      ("train-8b-round5.ipynb", notebook_8b(KEEP8_R5, NAME8_R5, PER_R5, "Round 5 data (round 4's, plus "
                                                            "templates for the callers it did not listen to)", "~2 h 30 min",
                                                            "4½ hours", baseline_r4_cells(), SEED_R5)),
-                     ("test-neet-on-colab.ipynb", notebook_neet())):
+                     ("test-neet-on-colab.ipynb", notebook_neet()),
+                     # 1,438 training calls in a clean unzip (7 Dec): ~90 steps; round 5's 70 took ~2 h 30 min.
+                     ("train-8b-neet.ipynb", notebook_neet_round("~3 h 15 min", "5 hours"))):
         (OUT / name).write_text(json.dumps(nb, indent=1, ensure_ascii=False), encoding="utf-8")
         print(f"Wrote {OUT / name}")
     print(f"Wrote {zpath} ({len(files)} files, {zpath.stat().st_size // 1024} KB)")

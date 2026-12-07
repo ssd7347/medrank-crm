@@ -364,6 +364,90 @@ class CheckTest(unittest.TestCase):
                 rec = build(s, sc, random.Random(9))
                 self.assertEqual(check(rec), [], f"{s.name} / {sc.id}")
 
+    def test_every_template_make_templates_writes_is_clean(self):
+        # 7 Dec: one seed per pair missed both template faults found then (an unanswered confirm question in most
+        # confirm calls since round 3; MedRank's three-sentence FAQ answer with a question added). All of them, as Colab makes them.
+        import scenarios
+        for unasked in (True, False):
+            scenarios.UNASKED_OPENINGS = unasked
+            try:
+                rng = random.Random(7)
+                for s in all_scripts():
+                    if s.name in scenarios.HELD_OUT_SCRIPTS:
+                        continue
+                    for sc in for_script(s):
+                        for _ in range(4 * sc.weight):
+                            rec = build(s, sc, rng)
+                            self.assertEqual(check(rec), [], f"{s.name} / {sc.id}")
+            finally:
+                scenarios.UNASKED_OPENINGS = True
+
+    def test_the_agent_waits_for_the_callers_answer(self):
+        rec = good("confirm_attend", "Appointment reminder")
+        i = next(i for i, m in enumerate(rec["messages"]) if m.get("tool_calls")
+                 and m["tool_calls"][0]["function"]["name"] == "log_call_outcome")
+        self.assertEqual(rec["messages"][i - 1]["role"], "user")
+        del rec["messages"][i - 1]
+        self.assertIn(f"message {i - 1}: the agent went on without the caller's answer", check(rec))
+
+    def test_round_reminder_calls_offer_the_counsellor_and_the_student_says_no(self):
+        for seed in range(6):
+            rec = good("confirm_attend", "Counselling round reminder", seed)
+            said = [m.get("content") or "" for m in rec["messages"]]
+            offer = next(i for i, t in enumerate(said) if "counsellor" in t and "call you" in t or "counsellor can call you" in t)
+            self.assertEqual(rec["messages"][offer + 1]["role"], "user")
+            self.assertTrue(said[offer + 1].startswith(("No", "Not now")), said[offer + 1])
+        rec = good("confirm_attend", "Documents reminder")
+        self.assertFalse(any("counsellor" in (m.get("content") or "") for m in rec["messages"][3:] if m["role"] == "assistant"))
+
+    def test_a_three_sentence_faq_answer_gets_no_question_after_it(self):
+        from scenarios import Conv
+        c = Conv(new_call(script("Counselling round reminder"), random.Random(3)), random.Random(3))
+        three = "No one can guarantee a seat. It depends on your rank. A counsellor can help."
+        self.assertEqual(c.answered({"say": three}, " Does that help?"), three)
+        self.assertEqual(c.answered({"say": "We open at 9."}, " Does that help?"), "We open at 9. Does that help?")
+        self.assertEqual(c.answered({}, " Does that help?"), "I'm sorry, I don't have that information. Does that help?")
+
+    def test_round_5s_identity_openings_can_be_left_out(self):
+        import scenarios
+        from scenarios import Conv
+        used = []
+        real = Conv.volunteer
+        Conv.volunteer = lambda self, wrong=0: used.append(1) or real(self, wrong)
+        try:
+            for unasked in (True, False):
+                scenarios.UNASKED_OPENINGS = unasked
+                used.clear()
+                rng = random.Random(5)
+                firsts = [build(script("Payment reminder"), next(s for s in SCENARIOS if s.id == "will_act"), rng)
+                          for _ in range(40)]
+                balance = sum("How much do I have to pay" in (r["messages"][3].get("content") or "") for r in firsts)
+                self.assertEqual(bool(used) and bool(balance), unasked, unasked)
+                self.assertEqual(not used and not balance, not unasked)
+        finally:
+            Conv.volunteer = real
+            scenarios.UNASKED_OPENINGS = True
+
+    def test_make_templates_can_leave_out_round_5s_identity_openings(self):
+        import contextlib
+        import io
+        import sys
+        import tempfile
+        import make_templates
+        import scenarios
+        real = sys.argv
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                sys.argv = ["make_templates.py", "--per", "1", "--no-unasked-openings", "--out", d + "/t.jsonl"]
+                with contextlib.redirect_stdout(io.StringIO()):
+                    make_templates.main()
+                self.assertFalse(scenarios.UNASKED_OPENINGS)
+                rows = [json.loads(line) for line in open(d + "/t.jsonl", encoding="utf-8")]
+                self.assertFalse(any("How much do I have to pay" in (r["messages"][3].get("content") or "") for r in rows))
+        finally:
+            sys.argv = real
+            scenarios.UNASKED_OPENINGS = True
+
     def test_sharing_a_private_detail_before_verification_is_caught(self):
         rec = good()
         amount = next(v for v in rec["meta"]["private_values"] if v.endswith("rupees"))

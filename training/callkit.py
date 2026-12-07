@@ -1175,6 +1175,11 @@ def check(rec: dict, crm_net: bool = False) -> list[str]:
     pending: set[str] = set()
     for i, m in enumerate(msgs[3:], start=3):
         role = m["role"]
+        prev = msgs[i - 1]
+        if role == "assistant" and prev["role"] == "assistant" and not prev.get("tool_calls"):
+            # A spoken reply ends the agent's turn (LlmBrain.respond): the caller speaks next. 7 Dec: since round 3
+            # most confirm templates asked "Will you be able to come?" and logged the promise without an answer.
+            problems.append(f"message {i}: the agent went on without the caller's answer")
         if role == "tool":
             if m.get("tool_call_id") not in pending:
                 problems.append(f"message {i}: tool result without a call")

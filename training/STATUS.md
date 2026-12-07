@@ -14,6 +14,46 @@ private details before verification, reply starts within ~2 s on a phone; otherw
 | 3 (– 13 Nov) | CRM online (model or Claude); real test calls to team phones | server/GPU account if own model |
 | 4 (– 23 Nov) | client scripts/data, compliance (TRAI/DLT, hours, DND), hand-over guide, buffer | client walkthrough |
 
+# 7 December 2026: NEET TRAINING ROUND READY (`train-8b-neet.ipynb`); A TEMPLATE FAULT SINCE ROUND 3 FIXED (user: "Yes, start it")
+
+**What the round trains:**
+- Round 4's recipe: templates `--per 4` plus round 4's 287 model-written calls, of which 224 pass.
+- MedRank's five NEET scripts, which no model has trained on: 348 of the 1,064 templates.
+- No round 5 identity openings. Round 5 was worse than round 4 (80% against 92% fair on seed 23), and its loops came from
+  identity checks. So the two openings blamed (details given unasked; the balance asked first) are switched off with
+  `make_templates.py --no-unasked-openings` (`scenarios.UNASKED_OPENINGS`).
+- Round 5's other variants stay, because they target this rerun's mistakes: the "wrong number?" caller (#5, #12), and the
+  FAQ question inside a promise (#36, #38).
+- In a clean unzip of the kit: 1,438 training calls and 64 check calls, about 90 steps, so ~3 h 15 min on a T4.
+- The whole notebook takes about 5 hours.
+
+**Found and fixed while building it:**
+- **The confirm templates never let the caller answer.** Since round 3 (23 Oct), in about 7 of 10 confirm calls the
+  agent asked "Will you be able to come?" and logged ACKNOWLEDGED or WILL_ACT straight away, with no answer from the caller.
+  Rounds 3, 4 and 5 were all trained on it: 86 of today's 1,064 templates had it. It teaches the model to record a promise
+  nobody made (NEET #27). Fixed: the caller now answers.
+- **The checker now catches it:** a spoken reply ends the agent's turn, so the next message must be the caller's ("the
+  agent went on without the caller's answer"). None of the 287 model-written calls has it.
+- **MedRank's "Can you guarantee a seat?" answer is three sentences.** With "Does that help?" added it was too long,
+  so 8 templates broke. Now a follow-up question is added only when the answer has fewer than three sentences (`Conv.answered`).
+- **The counselling round script asks for a counsellor call-back offer, but no template made it.** Now the
+  round-reminder confirm calls make the offer, and the student says no.
+
+**Tests:**
+- Kit: 101 tests, all pass. A new test checks every template `make_templates.py` writes, with and without the openings.
+- Mutation proof: 8 of 8 caught. Files restored.
+- The other 8 notebooks are byte-for-byte unchanged.
+- From a fresh unpack of `colab-kit.zip`: the tests pass, and the data builds as above.
+- `check_chat_format.py` runs only on Colab, where it needs the Qwen3-8B tokenizer (cell 4 must say "0 with problems").
+
+**The notebook** (in `Desktop\Colab training`, with the new `colab-kit.zip`):
+- It trains into a new Drive folder, `ourvoice-training-8b-neet`; round 4's model file is kept.
+- Cell 8: the 59 NEET calls with **students nobody has read (seed 31)**.
+- Cell 9: round 4's model on the same students, so the two are compared fairly.
+- Cell 10: download `neet-round.zip`.
+- Cell 11 (optional): the 60 calls of the other packs, to check they did not get worse.
+- Pass mark: ≥ 85% fair on NEET calls, zero leaks.
+
 # 7 December 2026: A MADE-UP IDENTITY ANSWER SPENDS NO TRY; THE ROUND-REMINDER CALLER SAYS NO TO A COUNSELLOR CALL (user: "Yes, do both")
 
 **Why:** in the NEET rerun the model sent a roll number the caller had never said ("123456" or "12345") 13 times, in
